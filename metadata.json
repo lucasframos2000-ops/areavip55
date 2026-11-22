@@ -1,0 +1,8 @@
+{
+  "name": "Área VIP — Barbearia & Agendamentos",
+  "description": "Aplicativo oficial da Barbearia Área VIP na Avenida Muriaé, Nova Carapina II, Serra - ES. Agendamento online e assinaturas com Thaylam e Gustavo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

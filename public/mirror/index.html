@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <script>
+      // Garante persistência permanente das alterações do administrador sem sobrescrever configurações salvas.
+
+      // Limpa Service Workers e Caches antigos imediatamente
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            for (var r of regs) { r.unregister(); }
+          });
+        }
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { caches.delete(k); });
+          });
+        }
+      } catch (e) {}
+
+      // Função de restauração e persistência permanente da sessão
+      function restorePermanentSession(user) {
+        if (!user) return;
+        try {
+          var uStr = typeof user === 'string' ? user : JSON.stringify(user);
+          var uObj = typeof user === 'string' ? JSON.parse(user) : user;
+          if (!uObj || (!uObj.id && !uObj.email && !uObj.phone)) return;
+          localStorage.setItem('areavip_permanent_user_v1', uStr);
+          localStorage.setItem('areavip_current_user_v1', uStr);
+          localStorage.setItem('areavip_saved_session_v1', uStr);
+          localStorage.setItem('areavip_session_state_v2', JSON.stringify({ status: 'active', userId: uObj.id || 'user', permanent: true, savedAt: Date.now() }));
+          document.cookie = 'areavip_session=' + encodeURIComponent(uStr) + '; max-age=315360000; path=/; SameSite=Lax;';
+          window.dispatchEvent(new CustomEvent('areavip_session_restored', { detail: uObj }));
+          if (window.__AREAVIP_STORE__ && typeof window.__AREAVIP_STORE__.setCurrentUser === 'function') {
+            window.__AREAVIP_STORE__.setCurrentUser(uObj);
+          }
+        } catch(e) {}
+      }
+      window.restorePermanentSession = restorePermanentSession;
+
+      // Escuta restauração do frame pai
+      window.addEventListener('message', function (event) {
+        if (event.data && event.data.type === 'AREAVIP_RESTORE_SESSION' && event.data.user) {
+          restorePermanentSession(event.data.user);
+        }
+      });
+
+      // Restaura imediatamente no carregamento
+      try {
+        var u = localStorage.getItem('areavip_permanent_user_v1') || 
+                localStorage.getItem('areavip_current_user_v1') || 
+                localStorage.getItem('areavip_saved_session_v1');
+        if (u) {
+          restorePermanentSession(u);
+        } else {
+          var c = document.cookie.match(/areavip_session=([^;]+)/);
+          if (c) {
+            restorePermanentSession(decodeURIComponent(c[1]));
+          }
+        }
+      } catch(e) {}
+      // Gerenciador de Tema (Escuro padrão vs Claro de Alto Contraste)
+      function applyAreaVipTheme(theme, skipPost) {
+        var t = theme === 'light' ? 'light' : 'dark';
+        try {
+          localStorage.setItem('areavip_theme_v1', t);
+        } catch(e) {}
+        try {
+          var root = document.documentElement;
+          if (t === 'light') {
+            root.classList.add('theme-light');
+            root.classList.remove('dark');
+          } else {
+            root.classList.remove('theme-light');
+            root.classList.add('dark');
+          }
+          root.setAttribute('data-theme', t);
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#FFFFFF' : '#050505');
+          window.dispatchEvent(new CustomEvent('areavip_theme_changed', { detail: t }));
+          if (!skipPost && window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'AREAVIP_THEME_CHANGE', theme: t }, '*');
+          }
+        } catch(e) {}
+        return t;
+      }
+      window.__areavipSetTheme = applyAreaVipTheme;
+      try {
+        var savedTh = localStorage.getItem('areavip_theme_v1');
+        applyAreaVipTheme(savedTh === 'light' ? 'light' : 'dark', true);
+      } catch(e) {}
+      window.addEventListener('message', function (ev) {
+        if (ev.data && ev.data.type === 'AREAVIP_THEME_SYNC' && ev.data.theme) {
+          applyAreaVipTheme(ev.data.theme, true);
+        }
+      });
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Área VIP | Barbearia & Agendamentos</title>
+    <meta name="description" content="Aplicativo oficial da Barbearia Área VIP na Avenida Muriaé, Bairro Nova Carapina II, Serra - Espírito Santo. Agendamento online e assinaturas com os profissionais Thaylam e Gustavo." />
+    <meta property="og:title" content="Área VIP | Barbearia Oficial" />
+    <meta property="og:description" content="Agende seu corte e barba na Barbearia Área VIP em Nova Carapina II, Serra - ES com Thaylam e Gustavo." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="/logo.jpg" />
+    <link rel="icon" type="image/jpeg" href="/mirror/logo.jpg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#050505" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Área VIP" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v36.js?v=20261119_v36"></script>
+    <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
+    <link rel="manifest" href="/mirror/manifest.webmanifest">
+    <style>
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow-x: hidden;
+        background-color: #050505;
+      }
+      #root {
+        width: 100%;
+        min-height: 100%;
+      }
+      nav[aria-label="Navegação Principal"], nav {
+        position: fixed !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 99999 !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        background-color: rgba(5, 5, 5, 0.96) !important;
+      }
+      nav[aria-label="Navegação Principal"] > div, nav > div {
+        display: grid !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+      }
+      .min-h-\[40px\] { min-height: 40px; }
+      .min-h-\[44px\] { min-height: 44px; }
+      .tabular-nums { font-variant-numeric: tabular-nums; }
+      .from-\[\#080808\]\/90 {
+        background-image: linear-gradient(to top, rgba(8, 8, 8, 0.92), rgba(8, 8, 8, 0.45), transparent);
+      }
+
+      /* ============================================================ */
+      /* Transições e Animações das Abas após clicar                  */
+      /* ============================================================ */
+
+      @keyframes tabEnterSmooth {
+        0% {
+          opacity: 0;
+          transform: translateY(16px) scale(0.985);
+          filter: blur(4px);
+        }
+        55% {
+          opacity: 0.95;
+          transform: translateY(2px) scale(0.998);
+          filter: blur(0px);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+          filter: blur(0px);
+        }
+      }
+
+      .animate-tab-enter {
+        animation: tabEnterSmooth 0.35s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+        will-change: transform, opacity, filter;
+        backface-visibility: hidden;
+        transform: translateZ(0);
+      }
+
+      /* Transição e feedback tátil ao clicar nos botões da barra inferior */
+      nav[aria-label="Navegação Principal"] button,
+      nav button {
+        position: relative !important;
+        transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+                    color 0.2s ease,
+                    filter 0.2s ease !important;
+        -webkit-tap-highlight-color: transparent !important;
+        cursor: pointer !important;
+        overflow: hidden;
+      }
+
+      nav[aria-label="Navegação Principal"] button:active,
+      nav button:active {
+        transform: scale(0.88) translateY(2px) !important;
+        transition-duration: 0.08s !important;
+      }
+
+      /* Transição de ícones */
+      nav[aria-label="Navegação Principal"] button svg,
+      nav button svg {
+        transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
+                    color 0.22s ease,
+                    fill 0.22s ease,
+                    filter 0.25s ease !important;
+      }
+
+      nav[aria-label="Navegação Principal"] button:hover svg,
+      nav button:hover svg {
+        transform: translateY(-2px);
+      }
+
+      /* Destaque da aba ativa com brilho dourado */
+      nav[aria-label="Navegação Principal"] button.text-\[\#D4AF37\],
+      nav button.text-\[\#D4AF37\] {
+        text-shadow: 0 0 12px rgba(212, 175, 55, 0.45);
+      }
+
+      nav[aria-label="Navegação Principal"] button.text-\[\#D4AF37\] svg,
+      nav button.text-\[\#D4AF37\] svg {
+        filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.65));
+        transform: scale(1.18) translateY(-2px) !important;
+      }
+
+      /* Linha indicadora dourada deslizante no topo da aba ativa */
+      nav[aria-label="Navegação Principal"] button::before,
+      nav button::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%) scaleX(0);
+        width: 26px;
+        height: 2.5px;
+        background: linear-gradient(90deg, #D4AF37, #FFE79A, #D4AF37);
+        border-radius: 0 0 4px 4px;
+        box-shadow: 0 2px 10px rgba(212, 175, 55, 0.8);
+        transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+        opacity: 0;
+      }
+
+      nav[aria-label="Navegação Principal"] button.text-\[\#D4AF37\]::before,
+      nav button.text-\[\#D4AF37\]::before {
+        transform: translateX(-50%) scaleX(1) !important;
+        opacity: 1 !important;
+      }
+
+      /* Efeito de onda e brilho suave ao tocar */
+      nav[aria-label="Navegação Principal"] button::after,
+      nav button::after {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border-radius: 14px;
+        background: radial-gradient(circle, rgba(212, 175, 55, 0.25) 0%, transparent 70%);
+        opacity: 0;
+        transform: scale(0.4);
+        transition: opacity 0.22s ease, transform 0.28s ease;
+        pointer-events: none;
+      }
+
+      nav[aria-label="Navegação Principal"] button:active::after,
+      nav button:active::after {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      /* Transições suaves para abas administrativas e categorias */
+      button[role="tab"],
+      .tab-button,
+      header button,
+      div.overflow-x-auto button {
+        transition: all 0.24s cubic-bezier(0.2, 0.8, 0.4, 1) !important;
+      }
+
+      button[role="tab"]:active,
+      div.overflow-x-auto button:active {
+        transform: scale(0.93) translateY(1px) !important;
+      }
+
+      /* ============================================================ */
+      /* Identidade Visual Roxo Oficial do Stripe (#7C3AED / #9333EA) */
+      /* ============================================================ */
+      .bg-\[\#7C3AED\] { background-color: #7C3AED !important; }
+      .bg-\[\#7C3AED\]\/10 { background-color: rgba(124, 58, 237, 0.1) !important; }
+      .bg-\[\#7C3AED\]\/15 { background-color: rgba(124, 58, 237, 0.15) !important; }
+      .bg-\[\#7C3AED\]\/20 { background-color: rgba(124, 58, 237, 0.2) !important; }
+      .bg-\[\#7C3AED\]\/30 { background-color: rgba(124, 58, 237, 0.3) !important; }
+      .bg-\[\#7C3AED\]\/40 { background-color: rgba(124, 58, 237, 0.4) !important; }
+      .bg-\[\#7C3AED\]\/50 { background-color: rgba(124, 58, 237, 0.5) !important; }
+      .bg-\[\#7C3AED\]\/60 { background-color: rgba(124, 58, 237, 0.6) !important; }
+      .hover\:bg-\[\#6D28D9\]:hover { background-color: #6D28D9 !important; }
+      .hover\:bg-\[\#7C3AED\]\/30:hover { background-color: rgba(124, 58, 237, 0.3) !important; }
+
+      .border-\[\#7C3AED\] { border-color: #7C3AED !important; }
+      .border-\[\#7C3AED\]\/30 { border-color: rgba(124, 58, 237, 0.3) !important; }
+      .border-\[\#7C3AED\]\/40 { border-color: rgba(124, 58, 237, 0.4) !important; }
+      .border-\[\#7C3AED\]\/50 { border-color: rgba(124, 58, 237, 0.5) !important; }
+      .border-\[\#7C3AED\]\/60 { border-color: rgba(124, 58, 237, 0.6) !important; }
+      .focus\:border-\[\#7C3AED\]:focus { border-color: #7C3AED !important; }
+
+      .text-\[\#7C3AED\] { color: #7C3AED !important; }
+      .text-\[\#A855F7\] { color: #A855F7 !important; }
+      .text-\[\#C084FC\] { color: #C084FC !important; }
+
+      .from-\[\#7C3AED\] { --tw-gradient-from: #7C3AED !important; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important; }
+      .via-\[\#9333EA\] { --tw-gradient-via: #9333EA !important; --tw-gradient-stops: var(--tw-gradient-from), #9333EA, var(--tw-gradient-to) !important; }
+      .to-\[\#6D28D9\] { --tw-gradient-to: #6D28D9 !important; }
+      .from-\[\#1c132b\] { --tw-gradient-from: #1c132b !important; }
+      .to-\[\#110e1a\] { --tw-gradient-to: #110e1a !important; }
+
+      .shadow-purple-950\/40 { box-shadow: 0 10px 25px -5px rgba(59, 7, 100, 0.4) !important; }
+      .shadow-purple-950\/50 { box-shadow: 0 20px 25px -5px rgba(59, 7, 100, 0.5) !important; }
+
+      /* ============================================================ */
+      /* Tema Claro de Alto Contraste (html.theme-light)               */
+      /* ============================================================ */
+      html.theme-light,
+      html.theme-light body {
+        background-color: #F1F5F9 !important;
+        color: #09090B !important;
+      }
+
+      /* Fundo principal e contêiner mobile */
+      html.theme-light .bg-\[\#050505\],
+      html.theme-light .bg-\[\#050505\]\/95 {
+        background-color: #F8FAFC !important;
+        color: #09090B !important;
+      }
+
+      /* Cards elevados e modais */
+      html.theme-light .bg-\[\#121212\],
+      html.theme-light .bg-\[\#141414\],
+      html.theme-light .bg-\[\#121212\]\/95,
+      html.theme-light .bg-\[\#1A1813\] {
+        background-color: #FFFFFF !important;
+        color: #09090B !important;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+      }
+
+      /* Sub-cards e superfícies embutidas */
+      html.theme-light .bg-\[\#080808\],
+      html.theme-light .bg-\[\#080808\]\/40,
+      html.theme-light .bg-\[\#050505\]\/40,
+      html.theme-light .bg-\[\#050505\]\/50,
+      html.theme-light .bg-slate-900,
+      html.theme-light .bg-slate-900\/80,
+      html.theme-light .bg-slate-900\/60,
+      html.theme-light .bg-slate-800 {
+        background-color: #EEF2F6 !important;
+        color: #09090B !important;
+      }
+
+      /* Botões neutros translúcidos */
+      html.theme-light .bg-white\/5,
+      html.theme-light .bg-white\/10,
+      html.theme-light .bg-white\/15,
+      html.theme-light .bg-white\/20 {
+        background-color: #E2E8F0 !important;
+        color: #09090B !important;
+      }
+      html.theme-light .hover\:bg-white\/10:hover,
+      html.theme-light .hover\:bg-white\/15:hover,
+      html.theme-light .hover\:bg-white\/20:hover {
+        background-color: #CBD5E1 !important;
+        color: #09090B !important;
+      }
+
+      /* Gradientes de cards escuros -> claros de alto contraste */
+      html.theme-light .bg-gradient-to-r.from-\[\#141414\],
+      html.theme-light .bg-gradient-to-br.from-\[\#141414\],
+      html.theme-light .bg-gradient-to-br.from-\[\#1a1813\],
+      html.theme-light .bg-gradient-to-br.from-\[\#1c1608\],
+      html.theme-light .bg-gradient-to-b.from-\[\#180a0a\],
+      html.theme-light .bg-gradient-to-r.from-\[\#180a0a\],
+      html.theme-light .bg-gradient-to-r.from-amber-950\/40 {
+        background-image: linear-gradient(135deg, #FFFFFF 0%, #FEF9C3 100%) !important;
+        color: #09090B !important;
+      }
+      html.theme-light .bg-gradient-to-b.from-\[\#1c132b\] {
+        background-image: linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%) !important;
+        color: #09090B !important;
+      }
+
+      /* Tints de destaque em modo claro */
+      html.theme-light .bg-amber-950\/30,
+      html.theme-light .bg-amber-950\/40,
+      html.theme-light .bg-\[\#D4AF37\]\/15,
+      html.theme-light .bg-\[\#D4AF37\]\/20,
+      html.theme-light .bg-amber-500\/20 {
+        background-color: #FEF3C7 !important;
+        color: #78350F !important;
+      }
+      html.theme-light .bg-emerald-950,
+      html.theme-light .bg-emerald-500\/20,
+      html.theme-light .bg-emerald-600\/30 {
+        background-color: #D1FAE5 !important;
+        color: #064E3B !important;
+      }
+      html.theme-light .bg-red-950\/40,
+      html.theme-light .bg-red-500\/20,
+      html.theme-light .bg-rose-500\/20 {
+        background-color: #FEE2E2 !important;
+        color: #7F1D1D !important;
+      }
+      html.theme-light .bg-\[\#7C3AED\]\/10,
+      html.theme-light .bg-\[\#7C3AED\]\/15,
+      html.theme-light .bg-\[\#7C3AED\]\/20 {
+        background-color: #EDE9FE !important;
+        color: #4C1D95 !important;
+      }
+
+      /* Bordas de alto contraste */
+      html.theme-light .border-white\/5,
+      html.theme-light .border-white\/10,
+      html.theme-light .border-white\/15,
+      html.theme-light .border-white\/20,
+      html.theme-light .border-\[\#3A2A0A\],
+      html.theme-light .border-slate-700\/50 {
+        border-color: #64748B !important;
+      }
+      html.theme-light .border-\[\#D4AF37\],
+      html.theme-light .border-\[\#D4AF37\]\/30,
+      html.theme-light .border-\[\#D4AF37\]\/40,
+      html.theme-light .border-\[\#D4AF37\]\/50,
+      html.theme-light .border-\[\#D4AF37\]\/60,
+      html.theme-light .border-amber-500\/30,
+      html.theme-light .border-amber-500\/40,
+      html.theme-light .border-amber-500\/50 {
+        border-color: #B45309 !important;
+      }
+
+      /* Tipografia de alto contraste */
+      html.theme-light .text-white {
+        color: #09090B !important;
+      }
+      html.theme-light .text-gray-200,
+      html.theme-light .text-gray-300,
+      html.theme-light .text-slate-200,
+      html.theme-light .text-slate-300,
+      html.theme-light .text-stone-300 {
+        color: #1E293B !important;
+      }
+      html.theme-light .text-gray-400,
+      html.theme-light .text-slate-400 {
+        color: #334155 !important;
+      }
+      html.theme-light .text-gray-500,
+      html.theme-light .text-slate-500 {
+        color: #475569 !important;
+      }
+      html.theme-light .text-\[\#D4AF37\],
+      html.theme-light .text-amber-400,
+      html.theme-light .text-amber-300,
+      html.theme-light .text-amber-200,
+      html.theme-light .text-\[\#E7D9A6\] {
+        color: #92400E !important;
+      }
+      html.theme-light .text-emerald-400,
+      html.theme-light .text-emerald-300,
+      html.theme-light .text-emerald-200 {
+        color: #065F46 !important;
+      }
+      html.theme-light .text-red-400,
+      html.theme-light .text-red-300,
+      html.theme-light .text-rose-400,
+      html.theme-light .text-rose-300 {
+        color: #991B1B !important;
+      }
+      html.theme-light .text-\[\#A855F7\],
+      html.theme-light .text-\[\#C084FC\] {
+        color: #5B21B6 !important;
+      }
+
+      /* Preservar texto branco em botões/badges sólidos escuros ou coloridos */
+      html.theme-light .bg-emerald-600,
+      html.theme-light .bg-emerald-600 *,
+      html.theme-light .bg-emerald-500,
+      html.theme-light .bg-emerald-500 *,
+      html.theme-light .bg-amber-600,
+      html.theme-light .bg-amber-600 *,
+      html.theme-light .bg-red-600,
+      html.theme-light .bg-red-600 *,
+      html.theme-light .bg-\[\#7C3AED\],
+      html.theme-light .bg-\[\#7C3AED\] *,
+      html.theme-light .from-\[\#7C3AED\],
+      html.theme-light .from-\[\#7C3AED\] *,
+      html.theme-light .bg-black\/60,
+      html.theme-light .bg-black\/60 *,
+      html.theme-light .bg-black\/80,
+      html.theme-light .bg-black\/80 * {
+        color: #FFFFFF !important;
+      }
+
+      /* Botões dourados sólidos: texto preto puro + borda escura para contraste AAA */
+      html.theme-light .bg-\[\#D4AF37\],
+      html.theme-light .bg-\[\#D4AF37\] *,
+      html.theme-light .bg-amber-500,
+      html.theme-light .bg-amber-500 *,
+      html.theme-light .from-\[\#D4AF37\],
+      html.theme-light .from-\[\#D4AF37\] * {
+        color: #09090B !important;
+      }
+      html.theme-light button.bg-\[\#D4AF37\],
+      html.theme-light button.from-\[\#D4AF37\] {
+        border: 1.5px solid #78350F !important;
+      }
+
+      /* Campos de formulário em alto contraste */
+      html.theme-light input,
+      html.theme-light textarea,
+      html.theme-light select {
+        background-color: #FFFFFF !important;
+        color: #09090B !important;
+        border: 1.5px solid #475569 !important;
+      }
+      html.theme-light input::placeholder,
+      html.theme-light textarea::placeholder {
+        color: #64748B !important;
+      }
+      html.theme-light input:focus,
+      html.theme-light textarea:focus,
+      html.theme-light select:focus {
+        border-color: #92400E !important;
+        box-shadow: 0 0 0 2px rgba(146, 64, 14, 0.22) !important;
+      }
+
+      /* Cabeçalho e barra de navegação inferior em Modo Claro Alto Contraste */
+      html.theme-light header {
+        background-color: rgba(255, 255, 255, 0.98) !important;
+        border-bottom: 2px solid #0F172A !important;
+        color: #09090B !important;
+      }
+      html.theme-light nav[aria-label="Navegação Principal"],
+      html.theme-light nav {
+        background-color: rgba(255, 255, 255, 0.98) !important;
+        border-top: 2px solid #0F172A !important;
+        box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.1) !important;
+      }
+      html.theme-light nav button.text-\[\#D4AF37\] {
+        color: #92400E !important;
+        text-shadow: none !important;
+      }
+      html.theme-light nav button.text-\[\#D4AF37\] svg {
+        color: #92400E !important;
+        filter: none !important;
+      }
+      html.theme-light nav button.text-\[\#D4AF37\]::before {
+        background: #92400E !important;
+        box-shadow: none !important;
+      }
+    </style>
+  <link rel="canonical" href="https://areavip-dbfxmejn.manus.space/mirror/index.html" /></head>
+  <body class="bg-[#050505] text-[#FFFFFF] antialiased selection:bg-[#D4AF37] selection:text-white">
+    <div id="root"></div>
+  <script
+			defer
+			data-domain="manus.space"
+			src="https://plausible.io/js/script.file-downloads.hash.outbound-links.pageview-props.revenue.tagged-events.js"
+		></script>
+		<script>
+			window.plausible =
+				window.plausible ||
+				function () {
+					(window.plausible.q = window.plausible.q || []).push(arguments);
+				};
+			plausible('custom-pageview', {
+			  props: {
+    			domain: window.location.host
+  			}
+			})
+		</script><script defer nonce="208cbff6-23ed-4345-941e-9a4e122e2d72" src="https://manus-analytics.com/script.js" data-website-id="3703c82d-1a32-4453-af43-546967e4d43a"></script></body>
+</html>

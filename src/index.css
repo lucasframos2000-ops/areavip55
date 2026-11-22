@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+/* Stripe Purple Theme (#7C3AED / #9333EA) */
+.bg-\[\#7C3AED\] { background-color: #7C3AED !important; }
+.border-\[\#7C3AED\] { border-color: #7C3AED !important; }
+.text-\[\#7C3AED\] { color: #7C3AED !important; }
+.text-\[\#A855F7\] { color: #A855F7 !important; }

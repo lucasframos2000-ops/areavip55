@@ -1,0 +1,8 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate
+
+/mirror/index.html
+  Cache-Control: no-store, no-cache, must-revalidate

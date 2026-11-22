@@ -1,0 +1,20 @@
+{
+  "appointments": [],
+  "payments": [],
+  "subscriptions": [],
+  "processedEvents": [],
+  "users": [],
+  "recoveryCodes": {},
+  "lastActiveUser": null,
+  "clientsResetAt": 0,
+  "deletedClientKeys": [],
+  "financeResetAt": 0,
+  "reviews": [],
+  "settings": {},
+  "services": [],
+  "barbers": [],
+  "promotions": [],
+  "blockedTimes": [],
+  "subscriptionPlans": [],
+  "loyaltyRewards": []
+}
