@@ -11,6 +11,11 @@ import {
   clearGoogleAuth,
 } from './lib/firebase';
 
+const getSessionCookieAttributes = () =>
+  typeof window !== 'undefined' && window.location.protocol === 'https:'
+    ? 'SameSite=None; Secure'
+    : 'SameSite=Lax';
+
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -57,7 +62,7 @@ export default function App() {
               localStorage.setItem('areavip_permanent_user_v1', uStr);
               localStorage.setItem('areavip_current_user_v1', uStr);
               localStorage.setItem('areavip_saved_session_v1', uStr);
-              document.cookie = `areavip_session=${encodeURIComponent(uStr)}; max-age=315360000; path=/; SameSite=Lax;`;
+              document.cookie = `areavip_session=${encodeURIComponent(uStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
               if (iframeRef.current?.contentWindow) {
                 iframeRef.current.contentWindow.postMessage({
                   type: 'AREAVIP_RESTORE_SESSION',
@@ -139,7 +144,7 @@ export default function App() {
         localStorage.setItem('areavip_permanent_user_v1', userStr);
         localStorage.setItem('areavip_current_user_v1', userStr);
         localStorage.setItem('areavip_saved_session_v1', userStr);
-        document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; SameSite=Lax;`;
+        document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
       } catch {}
 
       return { ok: true, user: syncedUser };
@@ -312,7 +317,7 @@ export default function App() {
           localStorage.setItem('areavip_permanent_user_v1', userStr);
           localStorage.setItem('areavip_current_user_v1', userStr);
           localStorage.setItem('areavip_saved_session_v1', userStr);
-          document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; SameSite=Lax;`;
+          document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
           
           // Persiste também no servidor
           fetch('/api/users/sync-client', {
@@ -324,7 +329,7 @@ export default function App() {
           localStorage.removeItem('areavip_permanent_user_v1');
           localStorage.removeItem('areavip_current_user_v1');
           localStorage.removeItem('areavip_saved_session_v1');
-          document.cookie = 'areavip_session=; max-age=0; path=/;';
+          document.cookie = `areavip_session=; max-age=0; path=/; ${getSessionCookieAttributes()};`;
           clearGoogleAuth();
           fetch('/api/users/logout', { method: 'POST' }).catch(() => {});
         } else if (event.data?.type === 'STRIPE_CHECKOUT_REDIRECT' && event.data.url) {

@@ -184,12 +184,10 @@ export const googleSignInForLogin = async (
       return { user: result.user, accessToken: credential?.accessToken || null };
     } catch (popupErr: any) {
       const code = popupErr?.code || '';
-      const isTopWindow = typeof window !== 'undefined' && window.top === window;
       const shouldFallbackToRedirect =
-        isTopWindow &&
-        (code === 'auth/popup-blocked' ||
+        code === 'auth/popup-blocked' ||
           code === 'auth/web-storage-unsupported' ||
-          code === 'auth/operation-not-supported-in-this-environment');
+          code === 'auth/operation-not-supported-in-this-environment';
 
       if (shouldFallbackToRedirect) {
         if (preOpenedWin && !preOpenedWin.closed) {

@@ -43,6 +43,12 @@ interface DbSchema {
   loyaltyRewards?: any[];
 }
 
+function getSessionCookieAttributes(req: any): string {
+  const forwardedProto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const isHttps = forwardedProto === 'https' || Boolean(req?.socket?.encrypted);
+  return isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
+}
+
 function getDb(): DbSchema {
   try {
     if (!fs.existsSync(dbPath)) {
@@ -1443,7 +1449,7 @@ export default defineConfig(() => {
 
                   const { passwordHash: _, ...safeUser } = newUser;
                   const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; SameSite=Lax`);
+                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, user: safeUser }));
@@ -1491,7 +1497,7 @@ export default defineConfig(() => {
                   db.lastActiveUser = safeUser;
                   saveDb(db);
                   const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; SameSite=Lax`);
+                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, user: safeUser }));
@@ -1759,7 +1765,7 @@ export default defineConfig(() => {
                   saveDb(db);
 
                   const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; SameSite=Lax`);
+                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
 
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
@@ -1826,7 +1832,7 @@ export default defineConfig(() => {
 
                   const { passwordHash: _, ...safeUser } = user;
                   const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; SameSite=Lax`);
+                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
 
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
@@ -1868,7 +1874,7 @@ export default defineConfig(() => {
                     saveDb(db);
 
                     const cookiePayload = encodeURIComponent(JSON.stringify(clientUser));
-                    res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; SameSite=Lax`);
+                    res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
                   }
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
@@ -1925,7 +1931,7 @@ export default defineConfig(() => {
               const db = getDb();
               db.lastActiveUser = null;
               saveDb(db);
-              res.setHeader('Set-Cookie', 'areavip_session=; Max-Age=0; Path=/; SameSite=Lax');
+              res.setHeader('Set-Cookie', `areavip_session=; Max-Age=0; Path=/; ${getSessionCookieAttributes(req)}`);
               res.statusCode = 200;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ success: true, message: 'Sessão encerrada com sucesso' }));
@@ -2165,7 +2171,7 @@ export default defineConfig(() => {
                 let suggestedAction = 'book';
 
                 if (msg.includes('horário') || msg.includes('horario') || msg.includes('funciona') || msg.includes('abre') || msg.includes('fecha')) {
-                  reply = 'Nosso horário de funcionamento oficial é de segunda a sexta-feira, das 08:00 às 19:00 (sábados e domingos fechado). Você pode escolher o melhor horário e agendar seu atendimento com Thaylam ou Gustavo diretamente na aba Agendar!';
+                  reply = 'Nosso horário de funcionamento oficial é de segunda a sábado, das 08:00 às 19:00 (domingo fechado). Você pode escolher o melhor horário e agendar seu atendimento com Thaylam ou Gustavo diretamente na aba Agendar!';
                   suggestedAction = 'book';
                 } else if (msg.includes('endereço') || msg.includes('endereco') || msg.includes('onde') || msg.includes('localiz') || msg.includes('maps')) {
                   reply = 'Estamos localizados na Avenida Muriaé, Bairro Nova Carapina II, Serra - ES. Você pode traçar a rota diretamente no Google Maps pela aba Início!';
