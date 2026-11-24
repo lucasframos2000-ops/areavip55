@@ -184,6 +184,7 @@ export default function App() {
     };
 
     let unsubscribeRedirectAuth = () => {};
+    let redirectAuthPoll: number | null = null;
     if (typeof window !== 'undefined') {
       unsubscribeRedirectAuth = subscribeAuthState((firebaseUser) => {
         let loginIntent = false;
@@ -192,6 +193,16 @@ export default function App() {
           void completeFirebaseLogin(firebaseUser);
         }
       });
+      // Em alguns celulares o Firebase restaura currentUser depois de
+      // getRedirectResult(). Este fallback cobre essa ordem de eventos sem
+      // restaurar sessões antigas, pois exige a intenção criada neste login.
+      redirectAuthPoll = window.setInterval(() => {
+        let loginIntent = false;
+        try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
+        if (loginIntent && auth.currentUser) {
+          void completeFirebaseLogin(auth.currentUser);
+        }
+      }, 250);
       checkGoogleRedirectResult()
         .then(async (redirectRes) => {
           if (redirectRes && 'user' in redirectRes) {
@@ -453,6 +464,7 @@ export default function App() {
     return () => {
       unsubscribeAuth();
       unsubscribeRedirectAuth();
+      if (redirectAuthPoll !== null) window.clearInterval(redirectAuthPoll);
       delete (window as any).__areavipGoogleSignIn;
       delete (window as any).__areavipSendRecoveryWithGmail;
       delete (window as any).__areavipVerifyRecoveryCode;
