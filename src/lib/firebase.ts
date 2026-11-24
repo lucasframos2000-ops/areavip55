@@ -179,31 +179,16 @@ export const googleSignInForLogin = async (
 ): Promise<{ user: User; accessToken: string | null }> => {
   try {
     isSigningIn = true;
-    try {
-      const result = await signInWithPreopenedPopup(googleLoginProvider, preOpenedWin);
-      const credential = GoogleAuthProvider.credentialFromResult(result);
-      if (credential?.accessToken) {
-        cachedAccessToken = credential.accessToken;
-      }
-      return { user: result.user, accessToken: credential?.accessToken || null };
-    } catch (popupErr: any) {
-      const code = popupErr?.code || '';
-      const shouldFallbackToRedirect =
-        code === 'auth/popup-blocked' ||
-          code === 'auth/web-storage-unsupported' ||
-          code === 'auth/operation-not-supported-in-this-environment';
-
-      if (shouldFallbackToRedirect) {
-        if (preOpenedWin && !preOpenedWin.closed) {
-          try { preOpenedWin.close(); } catch {}
-        }
-        await signInWithRedirect(auth, googleLoginProvider, browserPopupRedirectResolver);
-        throw Object.assign(new Error('Redirecionando para login oficial do Google...'), {
-          code: 'auth/redirect-started',
-        });
-      }
-      throw popupErr;
+    // O login acontece no shell que envolve o iframe. Redirect é mais confiável
+    // que popup nesse cenário porque não depende de cookies de terceiros nem de
+    // uma janela OAuth que o navegador possa bloquear ou deixar pendente.
+    if (preOpenedWin && !preOpenedWin.closed) {
+      try { preOpenedWin.close(); } catch {}
     }
+    await signInWithRedirect(auth, googleLoginProvider, browserPopupRedirectResolver);
+    throw Object.assign(new Error('Redirecionando para login oficial do Google...'), {
+      code: 'auth/redirect-started',
+    });
   } finally {
     isSigningIn = false;
   }
