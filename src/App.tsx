@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Eye, LockKeyhole, UserRound, X } from 'lucide-react';
 import {
   validateFirestoreConnection,
   auth,
@@ -18,17 +19,9 @@ const getSessionCookieAttributes = () =>
 
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    try {
-      return Boolean(
-        localStorage.getItem('areavip_permanent_user_v1') ||
-        localStorage.getItem('areavip_current_user_v1') ||
-        localStorage.getItem('areavip_saved_session_v1')
-      );
-    } catch {
-      return false;
-    }
-  });
+  // A tela de login é sempre a primeira tela da aplicação. Uma sessão salva
+  // não deve liberar o iframe antes de uma nova autenticação explícita.
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -59,36 +52,6 @@ export default function App() {
       }
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-
-    // Sincroniza sessão imediatamente do servidor se o localStorage local estiver vazio
-    const checkServerSession = async () => {
-      try {
-        const saved = localStorage.getItem('areavip_permanent_user_v1') || 
-                      localStorage.getItem('areavip_current_user_v1') || 
-                      localStorage.getItem('areavip_saved_session_v1');
-        if (!saved) {
-          const res = await fetch('/api/users/session');
-          if (res.ok) {
-            const data = await res.json();
-            if (data.authenticated && data.user) {
-              setIsAuthenticated(true);
-              const uStr = JSON.stringify(data.user);
-              localStorage.setItem('areavip_permanent_user_v1', uStr);
-              localStorage.setItem('areavip_current_user_v1', uStr);
-              localStorage.setItem('areavip_saved_session_v1', uStr);
-              document.cookie = `areavip_session=${encodeURIComponent(uStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
-              if (iframeRef.current?.contentWindow) {
-                iframeRef.current.contentWindow.postMessage({
-                  type: 'AREAVIP_RESTORE_SESSION',
-                  user: data.user
-                }, '*');
-              }
-            }
-          }
-        }
-      } catch (e) {}
-    };
-    checkServerSession();
 
     // Se retornou do Checkout do Stripe com session_id, verifica imediatamente no backend
     try {
@@ -523,32 +486,62 @@ export default function App() {
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; geolocation; camera; microphone"
       />
       {!isAuthenticated && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050505] px-5 py-8">
-          <div className="w-full max-w-sm rounded-3xl border-2 border-[#D4AF37]/60 bg-gradient-to-br from-[#1c1608] via-[#0f0d08] to-[#050505] p-7 text-center shadow-2xl shadow-amber-950/40 sm:p-9">
-            <div className="mx-auto mb-5 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-[#D4AF37] bg-[#050505] shadow-lg shadow-amber-900/40">
-              <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#070b17] px-4 py-6 sm:px-8 sm:py-10">
+          <div className="mx-auto flex min-h-full w-full max-w-[620px] items-center justify-center">
+            <div className="relative w-full rounded-[38px] border border-[#D4AF37]/55 bg-[#151515] px-7 py-12 shadow-2xl shadow-black/60 sm:px-16 sm:py-16">
+              <div className="absolute right-7 top-7 flex h-14 w-14 items-center justify-center rounded-full bg-[#363636] text-slate-200" aria-hidden="true">
+                <X className="h-8 w-8" strokeWidth={2.5} />
+              </div>
+
+              <div className="mx-auto flex h-36 w-36 items-center justify-center overflow-hidden rounded-full border-[3px] border-[#D4AF37] bg-black shadow-[0_0_28px_rgba(212,175,55,0.3)] sm:h-40 sm:w-40">
+                <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
+              </div>
+              <h1 className="mt-10 text-center text-4xl font-black uppercase tracking-tight text-white sm:text-5xl">Entre na sua conta</h1>
+              <p className="mt-4 text-center text-xl font-medium text-slate-300 sm:text-2xl">Entre com seu e-mail ou telefone e senha</p>
+
+              <div className="mt-10 grid grid-cols-2 rounded-3xl border border-[#D4AF37]/40 bg-black p-1.5 text-lg font-bold sm:text-xl">
+                <div className="rounded-2xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] px-3 py-5 text-center text-white shadow-lg shadow-amber-900/20">Já tenho conta (Entrar)</div>
+                <div className="flex items-center justify-center px-3 py-5 text-slate-400">Criar Nova Conta</div>
+              </div>
+
+              <div className="mt-10 space-y-7">
+                <label className="block">
+                  <span className="mb-3 flex items-center gap-3 text-xl font-semibold text-slate-200 sm:text-2xl">
+                    <UserRound className="h-7 w-7 text-slate-400" /> E-mail ou Telefone
+                  </span>
+                  <input type="text" readOnly placeholder="seu@email.com ou (27) 99999-9999" className="h-20 w-full rounded-3xl border border-[#D4AF37]/35 bg-black px-7 text-xl text-white outline-none placeholder:text-slate-500 sm:text-2xl" />
+                </label>
+                <label className="block">
+                  <span className="mb-3 flex items-center justify-between text-xl font-semibold text-slate-200 sm:text-2xl">
+                    <span className="flex items-center gap-3"><LockKeyhole className="h-7 w-7 text-slate-400" /> Senha</span>
+                    <span className="flex items-center gap-2 text-[#F0C83E]"><Eye className="h-6 w-6" /> Exibir <span className="ml-2 font-normal">Esqueceu?</span></span>
+                  </span>
+                  <input type="password" readOnly placeholder="Sua senha" className="h-20 w-full rounded-3xl border border-[#D4AF37]/35 bg-black px-7 text-xl text-white outline-none placeholder:text-slate-500 sm:text-2xl" />
+                </label>
+              </div>
+
+              <button type="button" disabled className="mt-9 flex h-20 w-full items-center justify-center gap-4 rounded-3xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-2xl font-black text-white opacity-95 sm:text-3xl">
+                Entrar na Conta <ArrowRight className="h-9 w-9" />
+              </button>
+
+              <div className="my-8 flex items-center gap-4 text-center text-xl font-medium text-slate-400 sm:text-2xl">
+                <span className="h-px flex-1 bg-slate-600" />
+                <span className="whitespace-nowrap">OU ACESSE COM</span>
+                <span className="h-px flex-1 bg-slate-600" />
+              </div>
+
+              <button type="button" onClick={handleGoogleLogin} disabled={loginPending} className="flex h-20 w-full items-center justify-center gap-5 rounded-3xl bg-white px-6 text-xl font-bold text-[#202124] shadow-lg transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 sm:text-2xl">
+                <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/70 bg-black">
+                  <img src="/logo-app.png" alt="" aria-hidden="true" className="h-full w-full object-cover" />
+                </span>
+                {loginPending ? 'Conectando ao Google...' : 'Fazer login'}
+              </button>
+              {loginError && (
+                <p className="mt-5 rounded-2xl bg-red-950/70 px-4 py-3 text-center text-sm font-semibold leading-relaxed text-red-200">
+                  {loginError}
+                </p>
+              )}
             </div>
-            <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#D4AF37]">Área VIP Barbearia</p>
-            <h1 className="mt-2 text-2xl font-black uppercase tracking-tight text-white">Fazer login</h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
-              Entre com sua conta Google para acessar a Área VIP e fazer agendamentos.
-            </p>
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={loginPending}
-              className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#D4AF37] to-[#B8860B] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-amber-900/30 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
-            >
-              <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-white/60 bg-[#050505]">
-                <img src="/logo-app.png" alt="" aria-hidden="true" className="h-full w-full object-cover" />
-              </span>
-              {loginPending ? 'Conectando ao Google...' : 'Fazer login'}
-            </button>
-            {loginError && (
-              <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold leading-relaxed text-red-700">
-                {loginError}
-              </p>
-            )}
           </div>
         </div>
       )}
