@@ -205,6 +205,24 @@ export default function App() {
         try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
         if (loginIntent && auth.currentUser) {
           void completeFirebaseLogin(auth.currentUser);
+          return;
+        }
+        if (loginIntent) {
+          try {
+            const saved = localStorage.getItem('areavip_current_user_v1') || localStorage.getItem('areavip_permanent_user_v1');
+            if (saved) {
+              const savedUser = JSON.parse(saved);
+              if (savedUser?.id || savedUser?.uid) {
+                sessionStorage.removeItem('areavip_google_login_intent_v1');
+                finalizedLoginUidRef.current = savedUser.id || savedUser.uid;
+                setLoginError('');
+                setIsAuthenticated(true);
+                window.setTimeout(sendRestoreSession, 0);
+                window.setTimeout(sendRestoreSession, 300);
+                window.setTimeout(sendRestoreSession, 1000);
+              }
+            }
+          } catch {}
         }
       }, 250);
       checkGoogleRedirectResult()
@@ -587,14 +605,14 @@ export default function App() {
                   <span className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:gap-3 sm:text-2xl">
                     <UserRound className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> E-mail ou Telefone
                   </span>
-                  <input type="text" value={emailLogin} onChange={(event) => setEmailLogin(event.target.value)} autoComplete="username" placeholder="seu@email.com ou (27) 99999-9999" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
+                  <input type="text" value={emailLogin ?? ''} onChange={(event) => setEmailLogin(event.target.value)} autoComplete="username" placeholder="seu@email.com ou (27) 99999-9999" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
                 </label>
                 <label className="block">
                   <span className="mb-2 flex flex-wrap items-center justify-between gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:text-2xl">
                     <span className="flex items-center gap-2 sm:gap-3"><LockKeyhole className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> Senha</span>
                     <span className="flex items-center gap-1 text-sm text-[#F0C83E] sm:gap-2 sm:text-2xl"><button type="button" onClick={() => setShowPassword((visible) => !visible)} className="flex items-center gap-1 hover:text-white"><Eye className="h-5 w-5 sm:h-6 sm:w-6" /> {showPassword ? 'Ocultar' : 'Exibir'}</button><button type="button" onClick={handleForgotPassword} className="ml-1 font-normal hover:text-white sm:ml-2">Esqueceu?</button></span>
                   </span>
-                  <input type={showPassword ? 'text' : 'password'} value={passwordLogin} onChange={(event) => setPasswordLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'new-password' : 'current-password'} placeholder="Sua senha" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
+                  <input type={showPassword ? 'text' : 'password'} value={passwordLogin ?? ''} onChange={(event) => setPasswordLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'new-password' : 'current-password'} placeholder="Sua senha" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
                 </label>
               </div>
 
