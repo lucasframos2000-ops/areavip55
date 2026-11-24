@@ -157,9 +157,25 @@ export default function App() {
         setIsAuthenticated(true);
         if (iframeRef.current?.contentWindow) {
           iframeRef.current.contentWindow.postMessage({
+            type: 'AREAVIP_RESTORE_SESSION',
+            user: finalized.user,
+          }, '*');
+          iframeRef.current.contentWindow.postMessage({
             type: 'GOOGLE_SIGN_IN_SUCCESS',
             user: finalized.user,
           }, '*');
+          window.setTimeout(() => {
+            iframeRef.current?.contentWindow?.postMessage({
+              type: 'AREAVIP_RESTORE_SESSION',
+              user: finalized.user,
+            }, '*');
+          }, 300);
+          window.setTimeout(() => {
+            iframeRef.current?.contentWindow?.postMessage({
+              type: 'AREAVIP_RESTORE_SESSION',
+              user: finalized.user,
+            }, '*');
+          }, 1000);
         }
       } else {
         finalizedLoginUidRef.current = null;
