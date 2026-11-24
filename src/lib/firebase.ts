@@ -102,6 +102,13 @@ function openFallbackPopupSync(): Window | null {
 }
 
 async function signInWithPreopenedPopup(provider: GoogleAuthProvider, preOpenedWin?: Window | null) {
+  // No login principal, deixe o Firebase abrir e controlar o popup oficial
+  // diretamente dentro do gesto do clique. O about:blank manual pode travar
+  // o handshake OAuth e deixar a interface em "Conectando ao Google...".
+  if (!preOpenedWin) {
+    return signInWithPopup(auth, provider, browserPopupRedirectResolver);
+  }
+
   const win = preOpenedWin ?? openFallbackPopupSync();
   if (!win) {
     throw Object.assign(new Error('Popup bloqueado pelo navegador.'), { code: 'auth/popup-blocked' });
