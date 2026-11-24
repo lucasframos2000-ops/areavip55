@@ -486,52 +486,52 @@ export default function App() {
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; geolocation; camera; microphone"
       />
       {!isAuthenticated && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#070b17] px-4 py-6 sm:px-8 sm:py-10">
-          <div className="mx-auto flex min-h-full w-full max-w-[620px] items-center justify-center">
-            <div className="relative w-full rounded-[38px] border border-[#D4AF37]/55 bg-[#151515] px-7 py-12 shadow-2xl shadow-black/60 sm:px-16 sm:py-16">
-              <div className="absolute right-7 top-7 flex h-14 w-14 items-center justify-center rounded-full bg-[#363636] text-slate-200" aria-hidden="true">
-                <X className="h-8 w-8" strokeWidth={2.5} />
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#070b17] px-3 py-4 sm:px-6 sm:py-8 lg:px-10">
+          <div className="mx-auto flex min-h-full w-full max-w-[720px] items-center justify-center">
+            <div className="relative w-full rounded-[28px] border border-[#D4AF37]/55 bg-[#151515] px-4 py-8 shadow-2xl shadow-black/60 sm:rounded-[38px] sm:px-10 sm:py-12 lg:px-16 lg:py-16">
+              <div className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#363636] text-slate-200 sm:right-7 sm:top-7 sm:h-14 sm:w-14" aria-hidden="true">
+                <X className="h-6 w-6 sm:h-8 sm:w-8" strokeWidth={2.5} />
               </div>
 
-              <div className="mx-auto flex h-36 w-36 items-center justify-center overflow-hidden rounded-full border-[3px] border-[#D4AF37] bg-black shadow-[0_0_28px_rgba(212,175,55,0.3)] sm:h-40 sm:w-40">
+              <div className="mx-auto flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-[3px] border-[#D4AF37] bg-black shadow-[0_0_28px_rgba(212,175,55,0.3)] sm:h-36 sm:w-36 lg:h-40 lg:w-40">
                 <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
               </div>
-              <h1 className="mt-10 text-center text-4xl font-black uppercase tracking-tight text-white sm:text-5xl">Entre na sua conta</h1>
-              <p className="mt-4 text-center text-xl font-medium text-slate-300 sm:text-2xl">Entre com seu e-mail ou telefone e senha</p>
+              <h1 className="mt-7 text-center text-[clamp(1.8rem,5vw,3rem)] font-black uppercase leading-tight tracking-tight text-white sm:mt-10">Entre na sua conta</h1>
+              <p className="mx-auto mt-3 max-w-xl text-center text-base font-medium leading-relaxed text-slate-300 sm:mt-4 sm:text-2xl">Entre com seu e-mail ou telefone e senha</p>
 
-              <div className="mt-10 grid grid-cols-2 rounded-3xl border border-[#D4AF37]/40 bg-black p-1.5 text-lg font-bold sm:text-xl">
-                <div className="rounded-2xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] px-3 py-5 text-center text-white shadow-lg shadow-amber-900/20">Já tenho conta (Entrar)</div>
-                <div className="flex items-center justify-center px-3 py-5 text-slate-400">Criar Nova Conta</div>
+              <div className="mt-7 grid grid-cols-2 rounded-2xl border border-[#D4AF37]/40 bg-black p-1 text-[clamp(.78rem,2.5vw,1.25rem)] font-bold sm:mt-10 sm:rounded-3xl sm:p-1.5">
+                <div className="flex min-h-14 items-center justify-center rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] px-2 py-3 text-center leading-tight text-white shadow-lg shadow-amber-900/20 sm:min-h-0 sm:rounded-2xl sm:px-3 sm:py-5">Já tenho conta (Entrar)</div>
+                <div className="flex min-h-14 items-center justify-center px-2 py-3 text-center leading-tight text-slate-400 sm:min-h-0 sm:px-3 sm:py-5">Criar Nova Conta</div>
               </div>
 
-              <div className="mt-10 space-y-7">
+              <div className="mt-7 space-y-5 sm:mt-10 sm:space-y-7">
                 <label className="block">
-                  <span className="mb-3 flex items-center gap-3 text-xl font-semibold text-slate-200 sm:text-2xl">
-                    <UserRound className="h-7 w-7 text-slate-400" /> E-mail ou Telefone
+                  <span className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:gap-3 sm:text-2xl">
+                    <UserRound className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> E-mail ou Telefone
                   </span>
-                  <input type="text" readOnly placeholder="seu@email.com ou (27) 99999-9999" className="h-20 w-full rounded-3xl border border-[#D4AF37]/35 bg-black px-7 text-xl text-white outline-none placeholder:text-slate-500 sm:text-2xl" />
+                  <input type="text" readOnly placeholder="seu@email.com ou (27) 99999-9999" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
                 </label>
                 <label className="block">
-                  <span className="mb-3 flex items-center justify-between text-xl font-semibold text-slate-200 sm:text-2xl">
-                    <span className="flex items-center gap-3"><LockKeyhole className="h-7 w-7 text-slate-400" /> Senha</span>
-                    <span className="flex items-center gap-2 text-[#F0C83E]"><Eye className="h-6 w-6" /> Exibir <span className="ml-2 font-normal">Esqueceu?</span></span>
+                  <span className="mb-2 flex flex-wrap items-center justify-between gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:text-2xl">
+                    <span className="flex items-center gap-2 sm:gap-3"><LockKeyhole className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> Senha</span>
+                    <span className="flex items-center gap-1 text-sm text-[#F0C83E] sm:gap-2 sm:text-2xl"><Eye className="h-5 w-5 sm:h-6 sm:w-6" /> Exibir <span className="ml-1 font-normal sm:ml-2">Esqueceu?</span></span>
                   </span>
-                  <input type="password" readOnly placeholder="Sua senha" className="h-20 w-full rounded-3xl border border-[#D4AF37]/35 bg-black px-7 text-xl text-white outline-none placeholder:text-slate-500 sm:text-2xl" />
+                  <input type="password" readOnly placeholder="Sua senha" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
                 </label>
               </div>
 
-              <button type="button" disabled className="mt-9 flex h-20 w-full items-center justify-center gap-4 rounded-3xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-2xl font-black text-white opacity-95 sm:text-3xl">
-                Entrar na Conta <ArrowRight className="h-9 w-9" />
+              <button type="button" disabled className="mt-7 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-xl font-black text-white opacity-95 sm:mt-9 sm:h-20 sm:gap-4 sm:rounded-3xl sm:text-3xl">
+                Entrar na Conta <ArrowRight className="h-7 w-7 sm:h-9 sm:w-9" />
               </button>
 
-              <div className="my-8 flex items-center gap-4 text-center text-xl font-medium text-slate-400 sm:text-2xl">
+              <div className="my-6 flex items-center gap-2 text-center text-sm font-medium text-slate-400 sm:my-8 sm:gap-4 sm:text-2xl">
                 <span className="h-px flex-1 bg-slate-600" />
                 <span className="whitespace-nowrap">OU ACESSE COM</span>
                 <span className="h-px flex-1 bg-slate-600" />
               </div>
 
-              <button type="button" onClick={handleGoogleLogin} disabled={loginPending} className="flex h-20 w-full items-center justify-center gap-5 rounded-3xl bg-white px-6 text-xl font-bold text-[#202124] shadow-lg transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 sm:text-2xl">
-                <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/70 bg-black">
+              <button type="button" onClick={handleGoogleLogin} disabled={loginPending} className="flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 text-base font-bold text-[#202124] shadow-lg transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 sm:h-20 sm:gap-5 sm:rounded-3xl sm:px-6 sm:text-2xl">
+                <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/70 bg-black sm:h-12 sm:w-12">
                   <img src="/logo-app.png" alt="" aria-hidden="true" className="h-full w-full object-cover" />
                 </span>
                 {loginPending ? 'Conectando ao Google...' : 'Fazer login'}
