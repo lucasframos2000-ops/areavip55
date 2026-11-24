@@ -10,6 +10,7 @@ import {
   formatGoogleAuthError,
   getAccessToken,
   clearGoogleAuth,
+  subscribeAuthState,
 } from './lib/firebase';
 
 const getSessionCookieAttributes = () =>
@@ -19,6 +20,7 @@ const getSessionCookieAttributes = () =>
 
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const finalizedLoginUidRef = useRef<string | null>(null);
   // A tela de login é sempre a primeira tela da aplicação. Uma sessão salva
   // não deve liberar o iframe antes de uma nova autenticação explícita.
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -96,11 +98,14 @@ export default function App() {
       };
 
       let syncedUser: any = baseUser;
+      const syncController = new AbortController();
+      const syncTimeout = window.setTimeout(() => syncController.abort(), 6000);
       try {
         const syncRes = await fetch('/api/auth/google-sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(baseUser),
+          signal: syncController.signal,
         });
         if (syncRes.ok) {
           const syncData = await syncRes.json().catch(() => null);
@@ -115,6 +120,9 @@ export default function App() {
           }
         }
       } catch {}
+      finally {
+        window.clearTimeout(syncTimeout);
+      }
 
       try {
         const userStr = JSON.stringify(syncedUser);
@@ -139,19 +147,41 @@ export default function App() {
       }
     };
 
+    const completeFirebaseLogin = async (fbUser: any) => {
+      if (!fbUser?.uid || finalizedLoginUidRef.current === fbUser.uid) return;
+      finalizedLoginUidRef.current = fbUser.uid;
+      const finalized = await finalizeGoogleUser(fbUser);
+      if (finalized.ok) {
+        try { sessionStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
+        setLoginError('');
+        setIsAuthenticated(true);
+        if (iframeRef.current?.contentWindow) {
+          iframeRef.current.contentWindow.postMessage({
+            type: 'GOOGLE_SIGN_IN_SUCCESS',
+            user: finalized.user,
+          }, '*');
+        }
+      } else {
+        finalizedLoginUidRef.current = null;
+        setLoginError(finalized.error);
+      }
+    };
+
+    let unsubscribeRedirectAuth = () => {};
     if (typeof window !== 'undefined') {
+      unsubscribeRedirectAuth = subscribeAuthState((firebaseUser) => {
+        let loginIntent = false;
+        try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
+        if (firebaseUser && loginIntent) {
+          void completeFirebaseLogin(firebaseUser);
+        }
+      });
       checkGoogleRedirectResult()
         .then(async (redirectRes) => {
           if (redirectRes && 'user' in redirectRes) {
-            const finalized = await finalizeGoogleUser(redirectRes.user);
-            if (finalized.ok) setIsAuthenticated(true);
-            if (finalized.ok && iframeRef.current?.contentWindow) {
-              iframeRef.current.contentWindow.postMessage({
-                type: 'GOOGLE_SIGN_IN_SUCCESS',
-                user: finalized.user,
-              }, '*');
-            }
+            await completeFirebaseLogin(redirectRes.user);
           } else if (redirectRes && 'error' in redirectRes) {
+            try { sessionStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
             setLoginError(redirectRes.error);
           }
         })
@@ -311,6 +341,7 @@ export default function App() {
           localStorage.removeItem('areavip_permanent_user_v1');
           localStorage.removeItem('areavip_current_user_v1');
           localStorage.removeItem('areavip_saved_session_v1');
+          try { sessionStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
           document.cookie = `areavip_session=; max-age=0; path=/; ${getSessionCookieAttributes()};`;
           clearGoogleAuth();
           fetch('/api/users/logout', { method: 'POST' }).catch(() => {});
@@ -405,6 +436,7 @@ export default function App() {
 
     return () => {
       unsubscribeAuth();
+      unsubscribeRedirectAuth();
       delete (window as any).__areavipGoogleSignIn;
       delete (window as any).__areavipSendRecoveryWithGmail;
       delete (window as any).__areavipVerifyRecoveryCode;

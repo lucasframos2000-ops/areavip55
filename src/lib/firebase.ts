@@ -185,6 +185,9 @@ export const googleSignInForLogin = async (
     if (preOpenedWin && !preOpenedWin.closed) {
       try { preOpenedWin.close(); } catch {}
     }
+    try {
+      sessionStorage.setItem('areavip_google_login_intent_v1', '1');
+    } catch {}
     await signInWithRedirect(auth, googleLoginProvider, browserPopupRedirectResolver);
     throw Object.assign(new Error('Redirecionando para login oficial do Google...'), {
       code: 'auth/redirect-started',
@@ -244,6 +247,9 @@ export const formatGoogleAuthError = (err: any): string => {
 export const getAccessToken = (): string | null => {
   return cachedAccessToken;
 };
+
+export const subscribeAuthState = (callback: (user: User | null) => void) =>
+  onAuthStateChanged(auth, callback);
 
 export const clearGoogleAuth = async () => {
   cachedAccessToken = null;
