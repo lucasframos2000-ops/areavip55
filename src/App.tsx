@@ -532,8 +532,8 @@ export default function App() {
       {!isAuthenticated && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050505] px-5 py-8">
           <div className="w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-2xl sm:p-9">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#050505] text-3xl font-black shadow-lg">
-              <span className="bg-gradient-to-br from-[#4285F4] via-[#34A853] to-[#EA4335] bg-clip-text text-transparent">G</span>
+            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-[#050505] shadow-lg">
+              <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
             </div>
             <h1 className="text-2xl font-black tracking-tight text-slate-950">Fazer login</h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-500">
@@ -545,7 +545,7 @@ export default function App() {
               disabled={loginPending}
               className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 py-3.5 text-sm font-extrabold text-slate-900 shadow-md ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
             >
-              <span className="text-xl font-black text-[#4285F4]">G</span>
+              <img src="/logo-app.png" alt="" aria-hidden="true" className="h-7 w-7 rounded-md object-cover" />
               {loginPending ? 'Conectando ao Google...' : 'Fazer login'}
             </button>
             {loginError && (
