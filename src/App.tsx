@@ -26,6 +26,10 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [emailLogin, setEmailLogin] = useState('');
+  const [passwordLogin, setPasswordLogin] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginMode, setLoginMode] = useState<'enter' | 'create'>('enter');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return localStorage.getItem('areavip_theme_v1') === 'light' ? 'light' : 'dark';
@@ -531,6 +535,20 @@ export default function App() {
     }
   };
 
+  const handleEmailLogin = () => {
+    setLoginError(
+      loginMode === 'create'
+        ? 'O cadastro por e-mail ainda não está habilitado. Use o botão branco “Fazer login” com sua conta Google.'
+        : emailLogin.trim() && passwordLogin
+        ? 'O acesso por e-mail ainda não está habilitado neste app. Use o botão branco “Fazer login” com sua conta Google.'
+        : 'Preencha seu e-mail ou telefone e sua senha, ou use o botão branco “Fazer login” com o Google.'
+    );
+  };
+
+  const handleForgotPassword = () => {
+    setLoginError('A recuperação por e-mail ainda não está habilitada. Use o login com Google ou fale com a barbearia.');
+  };
+
   const iframeParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   iframeParams.set('v', '20261119_v36');
   const iframeSrc = `/mirror/index.html?${iframeParams.toString()}`;
@@ -560,8 +578,8 @@ export default function App() {
               <p className="mx-auto mt-3 max-w-xl text-center text-base font-medium leading-relaxed text-slate-300 sm:mt-4 sm:text-2xl">Entre com seu e-mail ou telefone e senha</p>
 
               <div className="mt-7 grid grid-cols-2 rounded-2xl border border-[#D4AF37]/40 bg-black p-1 text-[clamp(.78rem,2.5vw,1.25rem)] font-bold sm:mt-10 sm:rounded-3xl sm:p-1.5">
-                <div className="flex min-h-14 items-center justify-center rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] px-2 py-3 text-center leading-tight text-white shadow-lg shadow-amber-900/20 sm:min-h-0 sm:rounded-2xl sm:px-3 sm:py-5">Já tenho conta (Entrar)</div>
-                <div className="flex min-h-14 items-center justify-center px-2 py-3 text-center leading-tight text-slate-400 sm:min-h-0 sm:px-3 sm:py-5">Criar Nova Conta</div>
+                <button type="button" onClick={() => { setLoginMode('enter'); setLoginError(''); }} className={`flex min-h-14 items-center justify-center rounded-xl px-2 py-3 text-center leading-tight transition sm:min-h-0 sm:rounded-2xl sm:px-3 sm:py-5 ${loginMode === 'enter' ? 'bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20' : 'text-slate-400 hover:text-white'}`}>Já tenho conta (Entrar)</button>
+                <button type="button" onClick={() => { setLoginMode('create'); setLoginError(''); }} className={`flex min-h-14 items-center justify-center px-2 py-3 text-center leading-tight transition sm:min-h-0 sm:px-3 sm:py-5 ${loginMode === 'create' ? 'rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20 sm:rounded-2xl' : 'text-slate-400 hover:text-white'}`}>Criar Nova Conta</button>
               </div>
 
               <div className="mt-7 space-y-5 sm:mt-10 sm:space-y-7">
@@ -569,19 +587,19 @@ export default function App() {
                   <span className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:gap-3 sm:text-2xl">
                     <UserRound className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> E-mail ou Telefone
                   </span>
-                  <input type="text" readOnly placeholder="seu@email.com ou (27) 99999-9999" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
+                  <input type="text" value={emailLogin} onChange={(event) => setEmailLogin(event.target.value)} autoComplete="username" placeholder="seu@email.com ou (27) 99999-9999" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
                 </label>
                 <label className="block">
                   <span className="mb-2 flex flex-wrap items-center justify-between gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:text-2xl">
                     <span className="flex items-center gap-2 sm:gap-3"><LockKeyhole className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> Senha</span>
-                    <span className="flex items-center gap-1 text-sm text-[#F0C83E] sm:gap-2 sm:text-2xl"><Eye className="h-5 w-5 sm:h-6 sm:w-6" /> Exibir <span className="ml-1 font-normal sm:ml-2">Esqueceu?</span></span>
+                    <span className="flex items-center gap-1 text-sm text-[#F0C83E] sm:gap-2 sm:text-2xl"><button type="button" onClick={() => setShowPassword((visible) => !visible)} className="flex items-center gap-1 hover:text-white"><Eye className="h-5 w-5 sm:h-6 sm:w-6" /> {showPassword ? 'Ocultar' : 'Exibir'}</button><button type="button" onClick={handleForgotPassword} className="ml-1 font-normal hover:text-white sm:ml-2">Esqueceu?</button></span>
                   </span>
-                  <input type="password" readOnly placeholder="Sua senha" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
+                  <input type={showPassword ? 'text' : 'password'} value={passwordLogin} onChange={(event) => setPasswordLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'new-password' : 'current-password'} placeholder="Sua senha" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
                 </label>
               </div>
 
-              <button type="button" disabled className="mt-7 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-xl font-black text-white opacity-95 sm:mt-9 sm:h-20 sm:gap-4 sm:rounded-3xl sm:text-3xl">
-                Entrar na Conta <ArrowRight className="h-7 w-7 sm:h-9 sm:w-9" />
+              <button type="button" onClick={handleEmailLogin} disabled={loginPending} className="mt-7 flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-xl font-black text-white opacity-95 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60 sm:mt-9 sm:h-20 sm:gap-4 sm:rounded-3xl sm:text-3xl">
+                {loginMode === 'create' ? 'Criar Conta' : 'Entrar na Conta'} <ArrowRight className="h-7 w-7 sm:h-9 sm:w-9" />
               </button>
 
               <div className="my-6 flex items-center gap-2 text-center text-sm font-medium text-slate-400 sm:my-8 sm:gap-4 sm:text-2xl">
