@@ -18,6 +18,19 @@ const getSessionCookieAttributes = () =>
 
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    try {
+      return Boolean(
+        localStorage.getItem('areavip_permanent_user_v1') ||
+        localStorage.getItem('areavip_current_user_v1') ||
+        localStorage.getItem('areavip_saved_session_v1')
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [loginPending, setLoginPending] = useState(false);
+  const [loginError, setLoginError] = useState('');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return localStorage.getItem('areavip_theme_v1') === 'light' ? 'light' : 'dark';
@@ -58,6 +71,7 @@ export default function App() {
           if (res.ok) {
             const data = await res.json();
             if (data.authenticated && data.user) {
+              setIsAuthenticated(true);
               const uStr = JSON.stringify(data.user);
               localStorage.setItem('areavip_permanent_user_v1', uStr);
               localStorage.setItem('areavip_current_user_v1', uStr);
@@ -162,11 +176,12 @@ export default function App() {
       }
     };
 
-    if (typeof window !== 'undefined' && window.top === window) {
+    if (typeof window !== 'undefined') {
       checkGoogleRedirectResult()
         .then(async (redirectRes) => {
           if (redirectRes?.user) {
             const finalized = await finalizeGoogleUser(redirectRes.user);
+            if (finalized.ok) setIsAuthenticated(true);
             if (finalized.ok && iframeRef.current?.contentWindow) {
               iframeRef.current.contentWindow.postMessage({
                 type: 'GOOGLE_SIGN_IN_SUCCESS',
@@ -326,6 +341,8 @@ export default function App() {
             body: userStr
           }).catch(() => {});
         } else if (event.data?.type === 'AREAVIP_SESSION_LOGOUT') {
+          setIsAuthenticated(false);
+          setLoginError('');
           localStorage.removeItem('areavip_permanent_user_v1');
           localStorage.removeItem('areavip_current_user_v1');
           localStorage.removeItem('areavip_saved_session_v1');
@@ -403,6 +420,7 @@ export default function App() {
           const result = await runGoogleSignInFlow();
           if (iframeRef.current?.contentWindow) {
             if (result.ok) {
+              setIsAuthenticated(true);
               iframeRef.current.contentWindow.postMessage({
                 type: 'GOOGLE_SIGN_IN_SUCCESS',
                 user: result.user
@@ -459,6 +477,43 @@ export default function App() {
     setTimeout(sendRestoreSession, 300);
     setTimeout(sendRestoreSession, 1000);
   };
+  const handleGoogleLogin = async () => {
+    if (loginPending) return;
+    setLoginPending(true);
+    setLoginError('');
+    let preOpenedWin: Window | null = null;
+    try {
+      const bridge = (window as any).__areavipGoogleSignIn;
+      if (typeof bridge !== 'function') {
+        throw new Error('O login ainda está carregando. Tente novamente em alguns segundos.');
+      }
+      try {
+        preOpenedWin = window.open(
+          'about:blank',
+          `areavip_google_auth_${Date.now()}`,
+          'location=yes,resizable=yes,statusbar=yes,toolbar=no,scrollbars=yes,width=500,height=640'
+        );
+      } catch {}
+      const result = await bridge('login', preOpenedWin);
+      if (!result?.ok || !result.user) {
+        throw new Error(result?.error || 'Não foi possível conectar com o Google.');
+      }
+      setIsAuthenticated(true);
+      if (iframeRef.current?.contentWindow) {
+        iframeRef.current.contentWindow.postMessage({
+          type: 'GOOGLE_SIGN_IN_SUCCESS',
+          user: result.user,
+        }, '*');
+      }
+    } catch (error: any) {
+      if (preOpenedWin && !preOpenedWin.closed) {
+        try { preOpenedWin.close(); } catch {}
+      }
+      setLoginError(error?.message || 'Não foi possível conectar com o Google.');
+    } finally {
+      setLoginPending(false);
+    }
+  };
 
   const iframeParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   iframeParams.set('v', '20261119_v36');
@@ -471,9 +526,36 @@ export default function App() {
         src={iframeSrc}
         title="Área VIP | Barbearia & Agendamentos"
         onLoad={handleIframeLoad}
-        className="w-full h-full border-none block m-0 p-0"
+        className={`w-full h-full border-none block m-0 p-0 ${!isAuthenticated ? 'pointer-events-none' : ''}`}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; geolocation; camera; microphone"
       />
+      {!isAuthenticated && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050505] px-5 py-8">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-2xl sm:p-9">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#050505] text-3xl font-black shadow-lg">
+              <span className="bg-gradient-to-br from-[#4285F4] via-[#34A853] to-[#EA4335] bg-clip-text text-transparent">G</span>
+            </div>
+            <h1 className="text-2xl font-black tracking-tight text-slate-950">Fazer login</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+              Entre com sua conta Google para acessar a Área VIP e fazer agendamentos.
+            </p>
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={loginPending}
+              className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 py-3.5 text-sm font-extrabold text-slate-900 shadow-md ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+            >
+              <span className="text-xl font-black text-[#4285F4]">G</span>
+              {loginPending ? 'Conectando ao Google...' : 'Fazer login'}
+            </button>
+            {loginError && (
+              <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold leading-relaxed text-red-700">
+                {loginError}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
