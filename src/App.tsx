@@ -483,20 +483,14 @@ export default function App() {
     if (loginPending) return;
     setLoginPending(true);
     setLoginError('');
-    let preOpenedWin: Window | null = null;
     try {
       const bridge = (window as any).__areavipGoogleSignIn;
       if (typeof bridge !== 'function') {
         throw new Error('O login ainda está carregando. Tente novamente em alguns segundos.');
       }
-      try {
-        preOpenedWin = window.open(
-          'about:blank',
-          `areavip_google_auth_${Date.now()}`,
-          'location=yes,resizable=yes,statusbar=yes,toolbar=no,scrollbars=yes,width=500,height=640'
-        );
-      } catch {}
-      const result = await bridge('login', preOpenedWin);
+      // O Firebase deve abrir e controlar o próprio popup dentro do gesto do clique.
+      // Um popup about:blank pré-aberto pode ficar sem concluir o handshake OAuth.
+      const result = await bridge('login');
       if (!result?.ok || !result.user) {
         throw new Error(result?.error || 'Não foi possível conectar com o Google.');
       }
@@ -508,9 +502,6 @@ export default function App() {
         }, '*');
       }
     } catch (error: any) {
-      if (preOpenedWin && !preOpenedWin.closed) {
-        try { preOpenedWin.close(); } catch {}
-      }
       setLoginError(error?.message || 'Não foi possível conectar com o Google.');
     } finally {
       setLoginPending(false);
