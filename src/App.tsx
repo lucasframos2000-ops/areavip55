@@ -179,7 +179,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       checkGoogleRedirectResult()
         .then(async (redirectRes) => {
-          if (redirectRes?.user) {
+          if (redirectRes && 'user' in redirectRes) {
             const finalized = await finalizeGoogleUser(redirectRes.user);
             if (finalized.ok) setIsAuthenticated(true);
             if (finalized.ok && iframeRef.current?.contentWindow) {
@@ -188,6 +188,8 @@ export default function App() {
                 user: finalized.user,
               }, '*');
             }
+          } else if (redirectRes && 'error' in redirectRes) {
+            setLoginError(redirectRes.error);
           }
         })
         .catch(() => {});
@@ -531,21 +533,24 @@ export default function App() {
       />
       {!isAuthenticated && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#050505] px-5 py-8">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-2xl sm:p-9">
-            <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-[#050505] shadow-lg">
+          <div className="w-full max-w-sm rounded-3xl border-2 border-[#D4AF37]/60 bg-gradient-to-br from-[#1c1608] via-[#0f0d08] to-[#050505] p-7 text-center shadow-2xl shadow-amber-950/40 sm:p-9">
+            <div className="mx-auto mb-5 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-[#D4AF37] bg-[#050505] shadow-lg shadow-amber-900/40">
               <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-950">Fazer login</h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+            <p className="text-[10px] font-black uppercase tracking-[0.28em] text-[#D4AF37]">Área VIP Barbearia</p>
+            <h1 className="mt-2 text-2xl font-black uppercase tracking-tight text-white">Fazer login</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">
               Entre com sua conta Google para acessar a Área VIP e fazer agendamentos.
             </p>
             <button
               type="button"
               onClick={handleGoogleLogin}
               disabled={loginPending}
-              className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-5 py-3.5 text-sm font-extrabold text-slate-900 shadow-md ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+              className="mt-7 flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-[#D4AF37] to-[#B8860B] px-5 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-amber-900/30 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
             >
-              <img src="/logo-app.png" alt="" aria-hidden="true" className="h-7 w-7 rounded-md object-cover" />
+              <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-white/60 bg-[#050505]">
+                <img src="/logo-app.png" alt="" aria-hidden="true" className="h-full w-full object-cover" />
+              </span>
               {loginPending ? 'Conectando ao Google...' : 'Fazer login'}
             </button>
             {loginError && (

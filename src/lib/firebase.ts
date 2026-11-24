@@ -12,14 +12,13 @@ import {
   User,
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import primaryFirebaseConfig from '../firebase-applet-config.json';
 import previewFirebaseConfig from '../../firebase-applet-config.json';
 
-const isAiStudioPreviewHost =
-  typeof window !== 'undefined' &&
-  /\.(run\.app|ai\.studio)$/i.test(window.location.hostname || '');
-
-const firebaseConfig = isAiStudioPreviewHost ? previewFirebaseConfig : primaryFirebaseConfig;
+// O projeto importado do Google AI Studio é o único dos dois projetos configurado
+// com Firebase Authentication/Google Sign-In. O projeto antigo da barbearia
+// responde CONFIGURATION_NOT_FOUND no Identity Toolkit, portanto não pode ser
+// usado para autenticar clientes em Preview ou produção.
+const firebaseConfig = previewFirebaseConfig;
 
 export const app = initializeApp(firebaseConfig);
 const configuredDatabaseId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
@@ -155,7 +154,7 @@ async function signInWithPreopenedPopup(provider: GoogleAuthProvider, preOpenedW
 export const checkGoogleRedirectResult = async (): Promise<{
   user: User;
   accessToken: string | null;
-} | null> => {
+} | { error: string } | null> => {
   if (typeof window === 'undefined') return null;
   try {
     const result = await getRedirectResult(auth, browserPopupRedirectResolver);
@@ -165,8 +164,8 @@ export const checkGoogleRedirectResult = async (): Promise<{
       cachedAccessToken = credential.accessToken;
     }
     return { user: result.user, accessToken: credential?.accessToken || null };
-  } catch {
-    return null;
+  } catch (error: any) {
+    return { error: formatGoogleAuthError(error) };
   }
 };
 
