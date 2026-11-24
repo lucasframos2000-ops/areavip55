@@ -14,10 +14,8 @@ import {
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import previewFirebaseConfig from '../../firebase-applet-config.json';
 
-// O projeto importado do Google AI Studio é o único dos dois projetos configurado
-// com Firebase Authentication/Google Sign-In. O projeto antigo da barbearia
-// responde CONFIGURATION_NOT_FOUND no Identity Toolkit, portanto não pode ser
-// usado para autenticar clientes em Preview ou produção.
+// Usa o projeto oficial Área VIP Barbearia fornecido pelo usuário, que possui
+// a configuração do Firebase Authentication/Google Sign-In para Preview e produção.
 const firebaseConfig = previewFirebaseConfig;
 
 export const app = initializeApp(firebaseConfig);
