@@ -7,6 +7,15 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import {defineConfig} from 'vite';
 import Stripe from 'stripe';
+import {
+  ensureUserStore,
+  findUserByEmail,
+  findUserByIdentifier,
+  hashPassword,
+  updateUserPassword,
+  upsertUser,
+  verifyPassword,
+} from './server/user-store';
 
 const dbPath = path.resolve(__dirname, 'data/db.json');
 
@@ -1407,7 +1416,7 @@ export default defineConfig(() => {
             if (urlPath === '/api/auth/register' && req.method === 'POST') {
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
-              req.on('end', () => {
+              req.on('end', async () => {
                 try {
                   const data = bodyStr ? JSON.parse(bodyStr) : {};
                   const rawEmail = (data.email || '').trim().toLowerCase();
@@ -1423,9 +1432,11 @@ export default defineConfig(() => {
                   }
 
                   const db = getDb();
+                  const managedUsers = await ensureUserStore(db.users);
                   if (!Array.isArray(db.users)) db.users = [];
                   const existingIdx = db.users.findIndex((u: any) => u.email && u.email.toLowerCase() === rawEmail);
-                  if (existingIdx >= 0) {
+                  const existingUser = managedUsers ? await findUserByEmail(rawEmail) : (existingIdx >= 0 ? db.users[existingIdx] : null);
+                  if (existingIdx >= 0 || existingUser) {
                     res.statusCode = 409;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({ error: 'Já existe uma conta cadastrada com este e-mail.' }));
@@ -1439,15 +1450,18 @@ export default defineConfig(() => {
                     email: rawEmail,
                     phone,
                     role: isOwner ? 'OWNER' : 'CLIENT',
-                    passwordHash: password,
+                    passwordHash: hashPassword(password),
                     avatarUrl: data.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=050505,D4AF37`,
                     createdAt: new Date().toISOString()
                   };
-                  db.users.push(newUser);
-                  db.lastActiveUser = newUser;
+                  const durableUser = managedUsers ? await upsertUser(newUser) : null;
+                  const storedUser = durableUser || newUser;
+                  db.users = db.users.filter((u: any) => u.email?.toLowerCase() !== rawEmail);
+                  db.users.push(storedUser);
+                  db.lastActiveUser = storedUser;
                   saveDb(db);
 
-                  const { passwordHash: _, ...safeUser } = newUser;
+                  const { passwordHash: _, ...safeUser } = storedUser;
                   const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
                   res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
                   res.statusCode = 200;
@@ -1465,7 +1479,7 @@ export default defineConfig(() => {
             if (urlPath === '/api/auth/login' && req.method === 'POST') {
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
-              req.on('end', () => {
+              req.on('end', async () => {
                 try {
                   const data = bodyStr ? JSON.parse(bodyStr) : {};
                   const identifier = (data.identifier || data.email || '').trim().toLowerCase();
@@ -1473,10 +1487,12 @@ export default defineConfig(() => {
                   const password = (data.password || '').toString();
 
                   const db = getDb();
-                  const user = (db.users || []).find((u: any) =>
+                  const managedUsers = await ensureUserStore(db.users);
+                  const localUser = (db.users || []).find((u: any) =>
                     (u.email && u.email.toLowerCase() === identifier) ||
                     (digits.length >= 8 && u.phone && u.phone.replace(/\D/g, '') === digits)
                   );
+                  const user = managedUsers ? await findUserByIdentifier(identifier) : localUser;
 
                   if (!user) {
                     res.statusCode = 404;
@@ -1486,13 +1502,18 @@ export default defineConfig(() => {
                   }
 
                   const ownerOverride = user.role === 'OWNER' && password === 'areavip2026';
-                  if (user.passwordHash !== password && !ownerOverride) {
+                  const validPassword = verifyPassword(user.passwordHash, password);
+                  if (!validPassword && !ownerOverride) {
                     res.statusCode = 401;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({ error: 'Senha incorreta. Tente novamente ou use a recuperação de senha.' }));
                     return;
                   }
 
+                  if (!String(user.passwordHash || '').startsWith('scrypt$')) {
+                    user.passwordHash = hashPassword(password);
+                    if (managedUsers) await upsertUser(user);
+                  }
                   const { passwordHash: _, ...safeUser } = user;
                   db.lastActiveUser = safeUser;
                   saveDb(db);
@@ -1526,8 +1547,11 @@ export default defineConfig(() => {
                   }
 
                   const db = getDb();
+                  const managedUsers = await ensureUserStore(db.users);
                   if (!Array.isArray(db.users)) db.users = [];
-                  let targetUser = db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
+                  let targetUser = managedUsers
+                    ? await findUserByEmail(rawEmail)
+                    : db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
                   if (!targetUser && data.localAccount && typeof data.localAccount === 'object') {
                     const localEmail = (data.localAccount.email || '').trim().toLowerCase();
                     if (localEmail === rawEmail) {
@@ -1613,7 +1637,7 @@ export default defineConfig(() => {
             if (urlPath === '/api/auth/verify-recovery-code' && req.method === 'POST') {
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
-              req.on('end', () => {
+              req.on('end', async () => {
                 try {
                   const data = bodyStr ? JSON.parse(bodyStr) : {};
                   const rawEmail = (data.email || '').trim().toLowerCase();
@@ -1627,7 +1651,10 @@ export default defineConfig(() => {
                   }
 
                   const db = getDb();
-                  const targetUser = (db.users || []).find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
+                  const managedUsers = await ensureUserStore(db.users);
+                  const targetUser = managedUsers
+                    ? await findUserByEmail(rawEmail)
+                    : (db.users || []).find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
                   const rec = db.recoveryCodes ? db.recoveryCodes[rawEmail] : null;
 
                   if (!targetUser || !rec || rec.email !== rawEmail || rec.accountId !== targetUser.id) {
@@ -1698,7 +1725,7 @@ export default defineConfig(() => {
             if (urlPath === '/api/auth/reset-password' && req.method === 'POST') {
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
-              req.on('end', () => {
+              req.on('end', async () => {
                 try {
                   const data = bodyStr ? JSON.parse(bodyStr) : {};
                   const rawEmail = (data.email || '').trim().toLowerCase();
@@ -1706,9 +1733,11 @@ export default defineConfig(() => {
                   const resetToken = data.resetToken;
 
                   const db = getDb();
-                  const targetUser = Array.isArray(db.users)
+                  const managedUsers = await ensureUserStore(db.users);
+                  const localTargetUser = Array.isArray(db.users)
                     ? db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail)
                     : null;
+                  const targetUser = managedUsers ? await findUserByEmail(rawEmail) : localTargetUser;
                   const rec = db.recoveryCodes ? db.recoveryCodes[rawEmail] : null;
 
                   if (
@@ -1755,8 +1784,9 @@ export default defineConfig(() => {
                     return;
                   }
 
-                  targetUser.passwordHash = newPassword;
+                  targetUser.passwordHash = hashPassword(newPassword);
                   targetUser.updatedAt = new Date().toISOString();
+                  if (managedUsers) await updateUserPassword(rawEmail, newPassword);
 
                   // Invalida o código de uso único
                   delete db.recoveryCodes![rawEmail];
@@ -1787,7 +1817,7 @@ export default defineConfig(() => {
             if (urlPath === '/api/auth/google-sync' && req.method === 'POST') {
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
-              req.on('end', () => {
+              req.on('end', async () => {
                 try {
                   const gData = bodyStr ? JSON.parse(bodyStr) : {};
                   const gEmail = (gData.email || '').trim().toLowerCase();
@@ -1799,19 +1829,22 @@ export default defineConfig(() => {
                   }
 
                   const db = getDb();
+                  const managedUsers = await ensureUserStore(db.users);
                   if (!Array.isArray(db.users)) db.users = [];
                   let uIdx = db.users.findIndex((u: any) => u.email && u.email.toLowerCase() === gEmail);
+                  const managedExisting = managedUsers ? await findUserByEmail(gEmail) : null;
 
                   let user: any;
-                  if (uIdx >= 0) {
-                    db.users[uIdx] = {
-                      ...db.users[uIdx],
+                  if (uIdx >= 0 || managedExisting) {
+                    const currentUser = managedExisting || db.users[uIdx];
+                    const mergedUser = {
+                      ...currentUser,
                       googleLinked: true,
-                      googleUid: gData.googleUid || gData.id || db.users[uIdx].googleUid,
-                      avatarUrl: gData.avatarUrl || db.users[uIdx].avatarUrl,
-                      name: db.users[uIdx].name || gData.name || 'Cliente Área VIP'
+                      googleUid: gData.googleUid || gData.id || currentUser.googleUid,
+                      avatarUrl: gData.avatarUrl || currentUser.avatarUrl,
+                      name: currentUser.name || gData.name || 'Cliente Área VIP'
                     };
-                    user = db.users[uIdx];
+                    user = managedUsers ? (await upsertUser(mergedUser) || mergedUser) : mergedUser;
                   } else {
                     user = {
                       id: gData.id || `usr_${Date.now()}`,
@@ -1824,9 +1857,11 @@ export default defineConfig(() => {
                       role: gEmail === 'barbeariaareavip01@gmail.com' ? 'OWNER' : 'CLIENT',
                       createdAt: new Date().toISOString()
                     };
-                    db.users.push(user);
+                    user = managedUsers ? (await upsertUser(user) || user) : user;
                   }
 
+                  db.users = db.users.filter((u: any) => u.email?.toLowerCase() !== gEmail);
+                  db.users.push(user);
                   db.lastActiveUser = user;
                   saveDb(db);
 
