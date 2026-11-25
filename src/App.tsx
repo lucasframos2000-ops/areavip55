@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Eye, LockKeyhole, UserRound, X } from 'lucide-react';
+import { ArrowRight, Eye, LockKeyhole, UserRound } from 'lucide-react';
 import {
   validateFirestoreConnection,
   auth,
@@ -645,10 +645,6 @@ export default function App() {
         <div className="fixed inset-0 z-50 overflow-y-auto bg-[#070b17] px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto flex min-h-full w-full max-w-[540px] items-center justify-center">
             <div className="relative w-full rounded-[24px] border border-[#D4AF37]/55 bg-[#151515] px-5 py-6 shadow-2xl shadow-black/60 sm:rounded-[28px] sm:px-8 sm:py-8">
-              <div className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-[#363636] text-slate-200 sm:right-5 sm:top-5 sm:h-10 sm:w-10" aria-hidden="true">
-                <X className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.5} />
-              </div>
-
               <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#D4AF37] bg-black shadow-[0_0_22px_rgba(212,175,55,0.3)] sm:h-24 sm:w-24">
                 <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
               </div>
