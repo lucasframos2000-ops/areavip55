@@ -26,6 +26,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [nameLogin, setNameLogin] = useState('');
   const [emailLogin, setEmailLogin] = useState('');
   const [passwordLogin, setPasswordLogin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -540,7 +541,7 @@ export default function App() {
       if (!result?.ok || !result.user) {
         throw new Error(result?.error || 'Não foi possível conectar com o Google.');
       }
-      setIsAuthenticated(true);
+      openAppWithUser(result.user);
       if (iframeRef.current?.contentWindow) {
         iframeRef.current.contentWindow.postMessage({
           type: 'GOOGLE_SIGN_IN_SUCCESS',
@@ -554,14 +555,55 @@ export default function App() {
     }
   };
 
-  const handleEmailLogin = () => {
-    setLoginError(
-      loginMode === 'create'
-        ? 'O cadastro por e-mail ainda não está habilitado. Use o botão branco “Fazer login” com sua conta Google.'
-        : emailLogin.trim() && passwordLogin
-        ? 'O acesso por e-mail ainda não está habilitado neste app. Use o botão branco “Fazer login” com sua conta Google.'
-        : 'Preencha seu e-mail ou telefone e sua senha, ou use o botão branco “Fazer login” com o Google.'
-    );
+  const openAppWithUser = (user: any) => {
+    const userStr = JSON.stringify(user);
+    try {
+      localStorage.setItem('areavip_permanent_user_v1', userStr);
+      localStorage.setItem('areavip_current_user_v1', userStr);
+      localStorage.setItem('areavip_saved_session_v1', userStr);
+      document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
+    } catch {}
+    setLoginError('');
+    setIsAuthenticated(true);
+    const restore = () => iframeRef.current?.contentWindow?.postMessage({ type: 'AREAVIP_RESTORE_SESSION', user }, '*');
+    restore();
+    window.setTimeout(restore, 300);
+    window.setTimeout(restore, 1000);
+  };
+
+  const handleEmailLogin = async () => {
+    if (loginPending) return;
+    const identifier = emailLogin.trim();
+    if (!identifier || !passwordLogin) {
+      setLoginError('Preencha seu e-mail ou telefone e sua senha.');
+      return;
+    }
+    if (loginMode === 'create' && !nameLogin.trim()) {
+      setLoginError('Informe seu nome completo para criar a conta.');
+      return;
+    }
+    setLoginPending(true);
+    setLoginError('');
+    try {
+      const endpoint = loginMode === 'create' ? '/api/auth/register' : '/api/auth/login';
+      const payload = loginMode === 'create'
+        ? { name: nameLogin.trim(), email: identifier, phone: '', password: passwordLogin }
+        : { identifier, password: passwordLogin };
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.user) {
+        throw new Error(data?.error || 'Não foi possível concluir o acesso.');
+      }
+      openAppWithUser(data.user);
+    } catch (error: any) {
+      setLoginError(error?.message || 'Não foi possível concluir o acesso.');
+    } finally {
+      setLoginPending(false);
+    }
   };
 
   const handleForgotPassword = () => {
@@ -602,6 +644,14 @@ export default function App() {
               </div>
 
               <div className="mt-7 space-y-5 sm:mt-10 sm:space-y-7">
+                {loginMode === 'create' && (
+                  <label className="block">
+                    <span className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:gap-3 sm:text-2xl">
+                      <UserRound className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> Nome Completo
+                    </span>
+                    <input type="text" value={nameLogin ?? ''} onChange={(event) => setNameLogin(event.target.value)} autoComplete="name" placeholder="Seu nome completo" className="h-16 w-full rounded-2xl border border-[#D4AF37]/35 bg-black px-5 text-base text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:h-20 sm:rounded-3xl sm:px-7 sm:text-2xl" />
+                  </label>
+                )}
                 <label className="block">
                   <span className="mb-2 flex items-center gap-2 text-base font-semibold text-slate-200 sm:mb-3 sm:gap-3 sm:text-2xl">
                     <UserRound className="h-5 w-5 text-slate-400 sm:h-7 sm:w-7" /> E-mail ou Telefone
