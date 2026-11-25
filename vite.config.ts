@@ -2250,8 +2250,11 @@ export default defineConfig(() => {
           secure: false,
         },
       },
-      hmr: process.env.DISABLE_HMR !== 'true',
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // O Preview é servido por um proxy HTTPS que não expõe o WebSocket
+      // interno do Vite. Desabilitamos o cliente HMR para evitar que o
+      // navegador tente conectar diretamente a localhost:3000.
+      hmr: false,
+      watch: null,
     },
     preview: {
       allowedHosts: true,
