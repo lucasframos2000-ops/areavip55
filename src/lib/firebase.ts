@@ -187,6 +187,7 @@ export const googleSignInForLogin = async (
     }
     try {
       sessionStorage.setItem('areavip_google_login_intent_v1', '1');
+      localStorage.setItem('areavip_google_login_intent_v1', '1');
     } catch {}
     await signInWithRedirect(auth, googleLoginProvider, browserPopupRedirectResolver);
     throw Object.assign(new Error('Redirecionando para login oficial do Google...'), {

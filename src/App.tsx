@@ -156,7 +156,7 @@ export default function App() {
       finalizedLoginUidRef.current = fbUser.uid;
       const finalized = await finalizeGoogleUser(fbUser);
       if (finalized.ok) {
-        try { sessionStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
+        try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
         setLoginError('');
         setIsAuthenticated(true);
         if (iframeRef.current?.contentWindow) {
@@ -192,7 +192,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       unsubscribeRedirectAuth = subscribeAuthState((firebaseUser) => {
         let loginIntent = false;
-        try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
+        try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1' || localStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
         if (firebaseUser && loginIntent) {
           void completeFirebaseLogin(firebaseUser);
         }
@@ -202,7 +202,7 @@ export default function App() {
       // restaurar sessões antigas, pois exige a intenção criada neste login.
       redirectAuthPoll = window.setInterval(() => {
         let loginIntent = false;
-        try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
+        try { loginIntent = sessionStorage.getItem('areavip_google_login_intent_v1') === '1' || localStorage.getItem('areavip_google_login_intent_v1') === '1'; } catch {}
         if (loginIntent && auth.currentUser) {
           void completeFirebaseLogin(auth.currentUser);
           return;
@@ -214,6 +214,7 @@ export default function App() {
               const savedUser = JSON.parse(saved);
               if (savedUser?.id || savedUser?.uid) {
                 sessionStorage.removeItem('areavip_google_login_intent_v1');
+                localStorage.removeItem('areavip_google_login_intent_v1');
                 finalizedLoginUidRef.current = savedUser.id || savedUser.uid;
                 setLoginError('');
                 setIsAuthenticated(true);
@@ -230,7 +231,7 @@ export default function App() {
           if (redirectRes && 'user' in redirectRes) {
             await completeFirebaseLogin(redirectRes.user);
           } else if (redirectRes && 'error' in redirectRes) {
-            try { sessionStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
+            try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
             setLoginError(redirectRes.error);
           }
         })
@@ -390,7 +391,7 @@ export default function App() {
           localStorage.removeItem('areavip_permanent_user_v1');
           localStorage.removeItem('areavip_current_user_v1');
           localStorage.removeItem('areavip_saved_session_v1');
-          try { sessionStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
+          try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
           document.cookie = `areavip_session=; max-age=0; path=/; ${getSessionCookieAttributes()};`;
           clearGoogleAuth();
           fetch('/api/users/logout', { method: 'POST' }).catch(() => {});
