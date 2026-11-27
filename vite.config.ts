@@ -1698,21 +1698,6 @@ export default defineConfig(() => {
                   let targetUser = managedUsers
                     ? await findUserByEmail(rawEmail)
                     : db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
-                  if (!targetUser && data.localAccount && typeof data.localAccount === 'object') {
-                    const localEmail = (data.localAccount.email || '').trim().toLowerCase();
-                    if (localEmail === rawEmail) {
-                      targetUser = {
-                        id: data.localAccount.id || `usr_${Date.now()}`,
-                        name: data.localAccount.name || rawEmail.split('@')[0],
-                        email: rawEmail,
-                        phone: data.localAccount.phone || '',
-                        role: data.localAccount.role || 'CLIENT',
-                        createdAt: data.localAccount.createdAt || new Date().toISOString(),
-                      };
-                      db.users.push(targetUser);
-                      saveDb(db);
-                    }
-                  }
                   if (!targetUser) {
                     res.statusCode = 404;
                     res.setHeader('Content-Type', 'application/json');

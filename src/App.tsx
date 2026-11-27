@@ -455,6 +455,18 @@ export default function App() {
           const resetToken = (event.data.resetToken || '').toString();
           const newPassword = (event.data.newPassword || '').toString();
           const result = await runResetPassword(targetEmail, resetToken, newPassword);
+          if (result.ok && result.data?.success && result.data?.user) {
+            const safeUser = result.data.user;
+            setIsAuthenticated(true);
+            setLoginError('');
+            try {
+              const userStr = JSON.stringify(safeUser);
+              localStorage.setItem('areavip_permanent_user_v1', userStr);
+              localStorage.setItem('areavip_current_user_v1', userStr);
+              localStorage.setItem('areavip_saved_session_v1', userStr);
+            } catch {}
+            iframeRef.current?.contentWindow?.postMessage({ type: 'AREAVIP_RESTORE_SESSION', user: safeUser }, '*');
+          }
           if (iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage({
               type: 'AREAVIP_RESET_PASSWORD_RESULT',

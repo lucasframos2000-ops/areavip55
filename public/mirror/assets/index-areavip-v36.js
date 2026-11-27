@@ -689,8 +689,8 @@ return(0,v.useEffect)(()=>{
                 if(res&&res.ok&&data.success){
                   try{
                     let uInStore=I.users.find(x=>x.email&&x.email.toLowerCase()===cleanEmail);
-                    if(uInStore){uInStore.passwordHash=np}else{
-                      let newLocalUser=Object.assign({},data.user||{id:`usr-`+Date.now(),name:cleanEmail.split(`@`)[0],email:cleanEmail,phone:``,role:`CLIENT`,createdAt:new Date().toISOString()},{passwordHash:np});
+                    if(uInStore){delete uInStore.passwordHash}else{
+                      let newLocalUser=Object.assign({},data.user||{id:`usr-`+Date.now(),name:cleanEmail.split(`@`)[0],email:cleanEmail,phone:``,role:`CLIENT`,createdAt:new Date().toISOString()});
                       I.users.push(newLocalUser);
                     }
                     N(j.USERS,I.users);
@@ -701,7 +701,6 @@ return(0,v.useEffect)(()=>{
                       localStorage.setItem(`areavip_permanent_user_v1`,uJson);
                       localStorage.setItem(`areavip_current_user_v1`,uJson);
                       localStorage.setItem(`areavip_saved_session_v1`,uJson);
-                      document.cookie=`areavip_session=`+encodeURIComponent(uJson)+`; max-age=315360000; path=/; SameSite=Lax;`;
                     }
                   }catch(e){}
                   r(cleanEmail,np);
