@@ -691,9 +691,6 @@ export default function App() {
               </div>
 
               <button type="button" onClick={handleGoogleLogin} disabled={loginPending} className="flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 text-sm font-bold text-[#202124] shadow-lg transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 sm:h-14 sm:gap-4 sm:rounded-2xl sm:px-5 sm:text-base">
-                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[#D4AF37]/70 bg-black sm:h-9 sm:w-9">
-                  <img src="/logo-app.png" alt="" aria-hidden="true" className="h-full w-full object-cover" />
-                </span>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white p-1 shadow-sm sm:h-9 sm:w-9">
                   <img src="/google-g-logo.svg" alt="Google" className="block h-full w-full object-contain" />
                 </span>
