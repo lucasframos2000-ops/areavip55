@@ -44,7 +44,7 @@ function getPool(): Pool | null {
       password: decodeURIComponent(parsed.password),
       database: parsed.pathname.replace(/^\//, ''),
       connectionLimit: 5,
-      ssl: process.env.DATABASE_CA ? { ca: process.env.DATABASE_CA, rejectUnauthorized: true } : undefined,
+      ssl: { ...(process.env.DATABASE_CA ? { ca: process.env.DATABASE_CA } : {}), rejectUnauthorized: true },
       timezone: 'Z',
     });
   }

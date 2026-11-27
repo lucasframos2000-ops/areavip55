@@ -9,6 +9,7 @@ import {defineConfig} from 'vite';
 import Stripe from 'stripe';
 import {
   ensureUserStore,
+  listUsers,
   findUserByEmail,
   findUserByIdentifier,
   hashPassword,
@@ -1440,7 +1441,11 @@ export default defineConfig(() => {
               const owner = isOwner(authUser);
               const owns = (item: any) => item?.userId === authUser.id || item?.clientId === authUser.id || String(item?.userEmail || item?.clientEmail || '').toLowerCase() === String(authUser.email || '').toLowerCase();
               const activeSubs = db.subscriptions.filter((s: any) => s.status === 'active');
-              const safeUsers = (db.users || []).map((u: any) => {
+              const managedStore = await ensureUserStore(db.users);
+              const durableUsers = managedStore ? await listUsers() : [];
+              const usersById = new Map<string, any>();
+              for (const user of [...(db.users || []), ...durableUsers]) usersById.set(String(user.id), user);
+              const safeUsers = Array.from(usersById.values()).map((u: any) => {
                 const { passwordHash: _, ...rest } = u;
                 return rest;
               });
@@ -1573,10 +1578,10 @@ export default defineConfig(() => {
                   const phone = (data.phone || '').trim();
                   const password = (data.password || '').toString();
 
-                  if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || !name || name.length > 120 || phone.length > 32 || password.length < 10 || password.length > 128) {
+                  if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || !name || name.length > 120 || phone.length > 32 || password.length < 6 || password.length > 128) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Informe nome, e-mail válido e uma senha entre 10 e 128 caracteres.' }));
+                    res.end(JSON.stringify({ error: 'Informe nome, e-mail válido e uma senha entre 6 e 128 caracteres.' }));
                     return;
                   }
 
