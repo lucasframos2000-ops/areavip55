@@ -135,7 +135,6 @@ export default function App() {
         localStorage.setItem('areavip_permanent_user_v1', userStr);
         localStorage.setItem('areavip_current_user_v1', userStr);
         localStorage.setItem('areavip_saved_session_v1', userStr);
-        document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
       } catch {}
 
       return { ok: true, user: syncedUser };
@@ -380,7 +379,6 @@ export default function App() {
           localStorage.setItem('areavip_permanent_user_v1', userStr);
           localStorage.setItem('areavip_current_user_v1', userStr);
           localStorage.setItem('areavip_saved_session_v1', userStr);
-          document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
           
           // Persiste também no servidor
           fetch('/api/users/sync-client', {
@@ -396,7 +394,6 @@ export default function App() {
           localStorage.removeItem('areavip_current_user_v1');
           localStorage.removeItem('areavip_saved_session_v1');
           try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
-          document.cookie = `areavip_session=; max-age=0; path=/; ${getSessionCookieAttributes()};`;
           clearGoogleAuth();
           fetch('/api/users/logout', { method: 'POST' }).catch(() => {});
         } else if (event.data?.type === 'STRIPE_CHECKOUT_REDIRECT' && event.data.url) {
@@ -565,7 +562,6 @@ export default function App() {
       localStorage.setItem('areavip_permanent_user_v1', userStr);
       localStorage.setItem('areavip_current_user_v1', userStr);
       localStorage.setItem('areavip_saved_session_v1', userStr);
-      document.cookie = `areavip_session=${encodeURIComponent(userStr)}; max-age=315360000; path=/; ${getSessionCookieAttributes()};`;
     } catch {}
     setLoginError('');
     setIframeLoaded(false);

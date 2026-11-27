@@ -1,77 +1,35 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global Safety Net: Default Deny
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function validId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$'); }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    function isAdmin() {
-      return isSignedIn() && (
-        request.auth.token.email == 'lucasframos2000@gmail.com' ||
-        request.auth.token.email == 'admin@areavip.com'
-      );
-    }
-
-    // Users Collection
     match /users/{userId} {
-      allow read: if isSignedIn() && (isOwner(userId) || isAdmin());
-      allow create: if isSignedIn() && isOwner(userId) && isValidId(userId);
-      allow update: if isSignedIn() && (isOwner(userId) || isAdmin()) && isValidId(userId);
-      allow delete: if isAdmin() && isValidId(userId);
+      allow read: if signedIn() && (request.auth.uid == userId || admin());
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.role == 'CLIENT';
+      allow update: if admin() || (signedIn() && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email);
+      allow delete: if admin();
     }
-
-    // Appointments Collection
-    match /appointments/{appointmentId} {
-      allow read: if isValidId(appointmentId) && (
-        !isSignedIn() ||
-        isAdmin() ||
-        (isSignedIn() && resource.data.clientId == request.auth.uid)
-      );
-      allow create: if isValidId(appointmentId);
-      allow update: if isValidId(appointmentId) && (
-        isAdmin() ||
-        (isSignedIn() && resource.data.clientId == request.auth.uid)
-      );
-      allow delete: if isAdmin() && isValidId(appointmentId);
+    match /appointments/{id} {
+      allow read: if validId(id) && (admin() || (signedIn() && (resource.data.clientId == request.auth.uid || resource.data.userId == request.auth.uid)));
+      allow create: if validId(id) && signedIn() && (request.resource.data.clientId == request.auth.uid || request.resource.data.userId == request.auth.uid);
+      allow update: if validId(id) && (admin() || (signedIn() && resource.data.clientId == request.auth.uid && request.resource.data.clientId == request.auth.uid));
+      allow delete: if admin();
     }
-
-    // Subscriptions Collection
-    match /subscriptions/{subscriptionId} {
-      allow read: if isValidId(subscriptionId) && (
-        isAdmin() ||
-        (isSignedIn() && resource.data.userId == request.auth.uid)
-      );
-      allow create: if isValidId(subscriptionId) && isSignedIn();
-      allow update: if isValidId(subscriptionId) && (
-        isAdmin() ||
-        (isSignedIn() && resource.data.userId == request.auth.uid)
-      );
-      allow delete: if isAdmin() && isValidId(subscriptionId);
+    match /subscriptions/{id} {
+      allow read: if validId(id) && (admin() || (signedIn() && resource.data.userId == request.auth.uid));
+      allow create: if false;
+      allow update: if admin();
+      allow delete: if admin();
     }
-
-    // Payments Collection
-    match /payments/{paymentId} {
-      allow read: if isValidId(paymentId) && (
-        isAdmin() ||
-        (isSignedIn() && resource.data.customerEmail == request.auth.token.email)
-      );
-      allow create: if isValidId(paymentId);
-      allow update: if isAdmin() && isValidId(paymentId);
-      allow delete: if isAdmin() && isValidId(paymentId);
+    match /payments/{id} {
+      allow read: if validId(id) && (admin() || (signedIn() && resource.data.userId == request.auth.uid));
+      allow create, update, delete: if false;
     }
+    match /{document=**} { allow read, write: if false; }
   }
 }

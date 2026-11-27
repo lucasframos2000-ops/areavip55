@@ -58,6 +58,114 @@ function getSessionCookieAttributes(req: any): string {
   return isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
 }
 
+const SESSION_TTL_SECONDS = 60 * 60 * 12;
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const MAX_JSON_BODY_BYTES = 1024 * 1024;
+const loginAttempts = new Map<string, number[]>()
+
+function encodeSessionPart(value: string): string {
+  return Buffer.from(value, 'utf8').toString('base64url');
+}
+
+function createSessionCookieValue(user: any): string {
+  const payload = encodeSessionPart(JSON.stringify({
+    id: String(user.id),
+    email: String(user.email || '').trim().toLowerCase(),
+    iat: Date.now(),
+    exp: Date.now() + SESSION_TTL_SECONDS * 1000,
+  }));
+  const signature = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function readSessionCookie(req: any): { id: string; email: string } | null {
+  const rawCookie = String(req?.headers?.cookie || '').match(/(?:^|;\s*)areavip_session=([^;]+)/)?.[1];
+  if (!rawCookie) return null;
+  try {
+    const [payload, signature] = decodeURIComponent(rawCookie).split('.');
+    if (!payload || !signature) return null;
+    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+    const expectedBuffer = Buffer.from(expected);
+    const actualBuffer = Buffer.from(signature);
+    if (expectedBuffer.length !== actualBuffer.length || !crypto.timingSafeEqual(expectedBuffer, actualBuffer)) return null;
+    const session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!session?.id || !session?.email || Number(session.exp) < Date.now()) return null;
+    return { id: String(session.id), email: String(session.email).toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+function setSessionCookie(res: any, req: any, user: any): void {
+  res.setHeader('Set-Cookie', `areavip_session=${encodeURIComponent(createSessionCookieValue(user))}; Max-Age=${SESSION_TTL_SECONDS}; Path=/; HttpOnly; ${getSessionCookieAttributes(req)}`);
+}
+
+function clearSessionCookie(res: any, req: any): void {
+  res.setHeader('Set-Cookie', `areavip_session=; Max-Age=0; Path=/; HttpOnly; ${getSessionCookieAttributes(req)}`);
+}
+
+async function getAuthenticatedUser(req: any): Promise<any | null> {
+  const session = readSessionCookie(req);
+  if (!session) return null;
+  const db = getDb();
+  const managedUsers = await ensureUserStore(db.users);
+  const user = managedUsers
+    ? await findUserByEmail(session.email)
+    : (db.users || []).find((candidate: any) => candidate.id === session.id && candidate.email?.toLowerCase() === session.email);
+  if (!user || user.id !== session.id || user.email?.toLowerCase() !== session.email) return null;
+  return user;
+}
+
+async function requireAuth(req: any, res: any): Promise<any | null> {
+  const user = await getAuthenticatedUser(req);
+  if (!user) {
+    res.statusCode = 401;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ error: 'Autenticação obrigatória.' }));
+    return null;
+  }
+  return user;
+}
+
+function isOwner(user: any): boolean {
+  return user?.role === 'OWNER';
+}
+
+async function requireOwner(req: any, res: any): Promise<any | null> {
+  const user = await requireAuth(req, res);
+  if (!user) return null;
+  if (!isOwner(user)) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ error: 'Acesso restrito ao proprietário.' }));
+    return null;
+  }
+  return user;
+}
+
+function getClientAddress(req: any): string {
+  const forwarded = String(req?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  return forwarded || String(req?.socket?.remoteAddress || 'unknown');
+}
+
+function consumeLoginAttempt(req: any, identifier: string): boolean {
+  const now = Date.now();
+  const key = `${getClientAddress(req)}:${identifier.trim().toLowerCase() || 'unknown'}`;
+  const recent = (loginAttempts.get(key) || []).filter((timestamp) => now - timestamp < 60_000);
+  if (recent.length >= 5) {
+    loginAttempts.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  loginAttempts.set(key, recent);
+  if (loginAttempts.size > 10_000) {
+    for (const [entryKey, timestamps] of loginAttempts) {
+      if (!timestamps.some((timestamp) => now - timestamp < 60_000)) loginAttempts.delete(entryKey);
+    }
+  }
+  return true;
+}
+
 function getDb(): DbSchema {
   try {
     if (!fs.existsSync(dbPath)) {
@@ -362,6 +470,26 @@ export default defineConfig(() => {
             res.setHeader('Pragma', 'no-cache');
             res.setHeader('Expires', '0');
 
+            if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
+              const declaredLength = Number(req.headers['content-length'] || 0);
+              if (declaredLength > MAX_JSON_BODY_BYTES) {
+                res.statusCode = 413;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Requisição excede o limite de tamanho permitido.' }));
+                return;
+              }
+              let receivedBytes = 0;
+              req.on('data', (chunk) => {
+                receivedBytes += Buffer.byteLength(chunk);
+                if (receivedBytes > MAX_JSON_BODY_BYTES && !res.writableEnded) {
+                  res.statusCode = 413;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ error: 'Requisição excede o limite de tamanho permitido.' }));
+                  req.destroy();
+                }
+              });
+            }
+
             // 1. Configuração Pública do Stripe
             if (urlPath === '/api/stripe/config' && req.method === 'POST') {
               let bodyStr = '';
@@ -473,6 +601,12 @@ export default defineConfig(() => {
 
             // 3. Webhook Oficial do Stripe com Idempotência e Suporte a Assinaturas
             if (urlPath === '/api/stripe/webhook' && req.method === 'POST') {
+              if (!stripeWebhookSecret) {
+                res.statusCode = 503;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Webhook Stripe não configurado com segredo seguro.' }));
+                return;
+              }
               const chunks: Buffer[] = [];
               req.on('data', (chunk) => { chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)); });
               req.on('end', () => {
@@ -735,6 +869,8 @@ export default defineConfig(() => {
             }
 
             if ((urlPath === '/api/stripe/create-checkout-session' || urlPath === '/api/stripe/create-preference') && req.method === 'POST') {
+              const authUser = await requireAuth(req, res);
+              if (!authUser) return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', async () => {
@@ -752,12 +888,8 @@ export default defineConfig(() => {
                   const planName = data.planName || catalogItem?.name || (isPlanSubscription ? 'Área VIP Premium' : (data.serviceName || 'Serviço Barbearia Área VIP'));
                   const amount = data.amount || catalogItem?.price || (isPlanSubscription ? 70.0 : 40.0);
 
-                  const userName = data.userName || 'Cliente Área VIP';
-                  let userEmail = data.userEmail;
-                  if (!userEmail || typeof userEmail !== 'string' || !userEmail.includes('@')) {
-                    const cleanPhone = (data.userPhone || userName || 'cliente').toString().replace(/\D/g, '');
-                    userEmail = `${cleanPhone || 'cliente'}@areavip.com`;
-                  }
+                  const userName = authUser.name;
+                  const userEmail = authUser.email;
 
                   const origin = req.headers.origin || (req.headers.host ? `http://${req.headers.host}` : 'http://localhost:3000');
                   const successUrl = `${origin}/?checkout=success&payment_success=true&session_id={CHECKOUT_SESSION_ID}${isPlanSubscription ? `&plan=${encodeURIComponent(planId || 'premium')}&product_id=${encodeURIComponent(planId || 'premium')}` : ''}`;
@@ -918,6 +1050,8 @@ export default defineConfig(() => {
 
             // 5. Verificação Real da Sessão de Checkout (Acesso Seguro sem confiar apenas na URL)
             if ((urlPath === '/api/stripe/verify-session' || urlPath === '/api/stripe/session-status') && req.method === 'GET') {
+              const authUser = await requireAuth(req, res);
+              if (!authUser) return;
               const urlObj = new URL(req.url || '', 'http://localhost:3000');
               const sessionId = urlObj.searchParams.get('session_id');
 
@@ -1107,6 +1241,7 @@ export default defineConfig(() => {
 
             // 7. Painel Administrativo de Assinaturas e MRR
             if (urlPath === '/api/admin/subscriptions-summary' && req.method === 'GET') {
+              if (!await requireOwner(req, res)) return;
               const db = getDb();
               const activeSubs = db.subscriptions.filter((s: any) => s.status === 'active');
               const canceledSubs = db.subscriptions.filter((s: any) => s.status === 'canceled');
@@ -1134,6 +1269,7 @@ export default defineConfig(() => {
 
             // 7.1 Excluir Cliente Individual ou Resetar Base de Clientes (Admin)
             if (urlPath === '/api/admin/clients/delete' && req.method === 'POST') {
+              if (!await requireOwner(req, res)) return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', () => {
@@ -1233,6 +1369,7 @@ export default defineConfig(() => {
             }
 
             if (urlPath === '/api/admin/clients/reset' && req.method === 'POST') {
+              if (!await requireOwner(req, res)) return;
               try {
                 const db = getDb();
                 const isOwnerUser = (u: any) =>
@@ -1275,6 +1412,7 @@ export default defineConfig(() => {
 
             // 7.2 Resetar Faturamento / Financeiro (Admin - preserva usuários e configurações)
             if (urlPath === '/api/admin/finance/reset' && req.method === 'POST') {
+              if (!await requireOwner(req, res)) return;
               try {
                 const db = getDb();
                 db.appointments = [];
@@ -1296,7 +1434,11 @@ export default defineConfig(() => {
 
             // 8. Sincronização em Tempo Real do Banco com o App
             if (urlPath === '/api/sync' && req.method === 'GET') {
+              const authUser = await requireAuth(req, res);
+              if (!authUser) return;
               const db = getDb();
+              const owner = isOwner(authUser);
+              const owns = (item: any) => item?.userId === authUser.id || item?.clientId === authUser.id || String(item?.userEmail || item?.clientEmail || '').toLowerCase() === String(authUser.email || '').toLowerCase();
               const activeSubs = db.subscriptions.filter((s: any) => s.status === 'active');
               const safeUsers = (db.users || []).map((u: any) => {
                 const { passwordHash: _, ...rest } = u;
@@ -1305,10 +1447,10 @@ export default defineConfig(() => {
               res.statusCode = 200;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({
-                appointments: db.appointments || [],
-                subscriptions: db.subscriptions || [],
-                stripePayments: db.payments || [],
-                users: safeUsers,
+                appointments: owner ? (db.appointments || []) : (db.appointments || []).filter(owns),
+                subscriptions: owner ? (db.subscriptions || []) : (db.subscriptions || []).filter(owns),
+                stripePayments: owner ? (db.payments || []) : (db.payments || []).filter(owns),
+                users: owner ? safeUsers : safeUsers.filter((u: any) => u.id === authUser.id),
                 reviews: Array.isArray(db.reviews) ? db.reviews : null,
                 settings: db.settings && typeof db.settings === 'object' ? db.settings : null,
                 services: Array.isArray(db.services) ? db.services : null,
@@ -1318,7 +1460,7 @@ export default defineConfig(() => {
                 subscriptionPlans: Array.isArray(db.subscriptionPlans) ? db.subscriptionPlans : null,
                 loyaltyRewards: Array.isArray(db.loyaltyRewards) ? db.loyaltyRewards : null,
                 clientsResetAt: db.clientsResetAt || 0,
-                deletedClientKeys: db.deletedClientKeys || [],
+                deletedClientKeys: owner ? (db.deletedClientKeys || []) : [],
                 financeResetAt: db.financeResetAt || 0,
                 mrr: activeSubs.length * 70.0
               }));
@@ -1327,6 +1469,8 @@ export default defineConfig(() => {
 
             // 9. Salvar Agendamentos
             if (urlPath.startsWith('/api/appointments/') && req.method === 'PATCH') {
+              const authUser = await requireAuth(req, res);
+              if (!authUser) return;
               const aptId = urlPath.replace('/api/appointments/', '');
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
@@ -1355,11 +1499,16 @@ export default defineConfig(() => {
             }
 
             if (urlPath === '/api/appointments' && req.method === 'POST') {
+              const authUser = await requireAuth(req, res);
+              if (!authUser) return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', () => {
                 try {
                   const apt = bodyStr ? JSON.parse(bodyStr) : null;
+                  if (!apt || (!isOwner(authUser) && String(apt.clientId || apt.userId || apt.clientEmail || apt.userEmail || '').toLowerCase() !== String(authUser.id || authUser.email).toLowerCase())) {
+                    res.statusCode = 403; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Agendamento não pertence ao usuário autenticado.' })); return;
+                  }
                   if (apt && apt.id) {
                     const db = getDb();
                     const idx = db.appointments.findIndex((a: any) => a.id === apt.id);
@@ -1424,10 +1573,10 @@ export default defineConfig(() => {
                   const phone = (data.phone || '').trim();
                   const password = (data.password || '').toString();
 
-                  if (!rawEmail || !rawEmail.includes('@') || !name) {
+                  if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || !name || name.length > 120 || phone.length > 32 || password.length < 10 || password.length > 128) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Nome e e-mail válido são obrigatórios.' }));
+                    res.end(JSON.stringify({ error: 'Informe nome, e-mail válido e uma senha entre 10 e 128 caracteres.' }));
                     return;
                   }
 
@@ -1443,27 +1592,24 @@ export default defineConfig(() => {
                     return;
                   }
 
-                  const isOwner = rawEmail === 'barbeariaareavip01@gmail.com';
                   const newUser = {
-                    id: data.id || (isOwner ? 'user-owner' : `usr_${Date.now()}`),
+                    id: `usr_${crypto.randomUUID()}`,
                     name,
                     email: rawEmail,
                     phone,
-                    role: isOwner ? 'OWNER' : 'CLIENT',
+                    role: 'CLIENT',
                     passwordHash: hashPassword(password),
-                    avatarUrl: data.avatarUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=050505,D4AF37`,
+                    avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=050505,D4AF37`,
                     createdAt: new Date().toISOString()
                   };
                   const durableUser = managedUsers ? await upsertUser(newUser) : null;
                   const storedUser = durableUser || newUser;
                   db.users = db.users.filter((u: any) => u.email?.toLowerCase() !== rawEmail);
                   db.users.push(storedUser);
-                  db.lastActiveUser = storedUser;
                   saveDb(db);
 
                   const { passwordHash: _, ...safeUser } = storedUser;
-                  const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
+                  setSessionCookie(res, req, storedUser);
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, user: safeUser }));
@@ -1486,6 +1632,14 @@ export default defineConfig(() => {
                   const digits = identifier.replace(/\D/g, '');
                   const password = (data.password || '').toString();
 
+                  if (!consumeLoginAttempt(req, identifier)) {
+                    res.statusCode = 429;
+                    res.setHeader('Retry-After', '60');
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Muitas tentativas de login. Aguarde 1 minuto e tente novamente.' }));
+                    return;
+                  }
+
                   const db = getDb();
                   const managedUsers = await ensureUserStore(db.users);
                   const localUser = (db.users || []).find((u: any) =>
@@ -1495,30 +1649,22 @@ export default defineConfig(() => {
                   const user = managedUsers ? await findUserByIdentifier(identifier) : localUser;
 
                   if (!user) {
-                    res.statusCode = 404;
-                    res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Usuário não encontrado. Verifique seu e-mail ou telefone.' }));
-                    return;
-                  }
-
-                  const ownerOverride = user.role === 'OWNER' && password === 'areavip2026';
-                  const validPassword = verifyPassword(user.passwordHash, password);
-                  if (!validPassword && !ownerOverride) {
                     res.statusCode = 401;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Senha incorreta. Tente novamente ou use a recuperação de senha.' }));
+                    res.end(JSON.stringify({ error: 'E-mail, telefone ou senha inválidos.' }));
                     return;
                   }
 
-                  if (!String(user.passwordHash || '').startsWith('scrypt$')) {
-                    user.passwordHash = hashPassword(password);
-                    if (managedUsers) await upsertUser(user);
+                  const validPassword = verifyPassword(user.passwordHash, password);
+                  if (!validPassword) {
+                    res.statusCode = 401;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'E-mail, telefone ou senha inválidos.' }));
+                    return;
                   }
+
                   const { passwordHash: _, ...safeUser } = user;
-                  db.lastActiveUser = safeUser;
-                  saveDb(db);
-                  const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
+                  setSessionCookie(res, req, user);
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, user: safeUser }));
@@ -1791,11 +1937,9 @@ export default defineConfig(() => {
                   // Invalida o código de uso único
                   delete db.recoveryCodes![rawEmail];
                   const { passwordHash: _, ...safeUser } = targetUser;
-                  db.lastActiveUser = safeUser;
                   saveDb(db);
 
-                  const cookiePayload = encodeURIComponent(JSON.stringify(safeUser));
-                  res.setHeader('Set-Cookie', `areavip_session=${cookiePayload}; Max-Age=315360000; Path=/; ${getSessionCookieAttributes(req)}`);
+                  setSessionCookie(res, req, targetUser);
 
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
@@ -1815,6 +1959,13 @@ export default defineConfig(() => {
 
             // 9.4 Sincronização e Vinculação Direta com Conta Google (Gmail)
             if (urlPath === '/api/auth/google-sync' && req.method === 'POST') {
+              const authenticatedGoogleUser = await getAuthenticatedUser(req);
+              if (!authenticatedGoogleUser) {
+                res.statusCode = 401;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Token Google não validado no servidor.' }));
+                return;
+              }
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', async () => {
@@ -1887,6 +2038,7 @@ export default defineConfig(() => {
 
             // 10. Persistência Permanente de Sessão e Usuário
             if (urlPath === '/api/users/sync-client' && req.method === 'POST') {
+              res.statusCode = 410; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Endpoint de sincronização client-side desativado.' })); return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', () => {
@@ -1926,7 +2078,8 @@ export default defineConfig(() => {
             // 11. Consulta de Sessão Permanente Ativa
             if (urlPath === '/api/users/session' && req.method === 'GET') {
               const db = getDb();
-              const cookies = req.headers.cookie || '';
+              const verifiedSessionUser = await getAuthenticatedUser(req);
+              const cookies = '';
               const cookieMatch = cookies.match(/areavip_session=([^;]+)/);
               let sessionUser: any = null;
 
@@ -1948,9 +2101,7 @@ export default defineConfig(() => {
                 }
               }
 
-              if (!sessionUser && db.lastActiveUser) {
-                sessionUser = db.lastActiveUser;
-              }
+              sessionUser = verifiedSessionUser;
 
               res.statusCode = 200;
               res.setHeader('Content-Type', 'application/json');
@@ -1963,10 +2114,7 @@ export default defineConfig(() => {
 
             // 12. Logout de Sessão
             if (urlPath === '/api/users/logout' && req.method === 'POST') {
-              const db = getDb();
-              db.lastActiveUser = null;
-              saveDb(db);
-              res.setHeader('Set-Cookie', `areavip_session=; Max-Age=0; Path=/; ${getSessionCookieAttributes(req)}`);
+              clearSessionCookie(res, req);
               res.statusCode = 200;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ success: true, message: 'Sessão encerrada com sucesso' }));
@@ -1976,6 +2124,7 @@ export default defineConfig(() => {
 
             // 13. Processamento de Pagamento com Cartão
             if (urlPath === '/api/stripe/process-card' && req.method === 'POST') {
+              res.statusCode = 410; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Pagamento direto desativado. Use o Checkout oficial do Stripe.' })); return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', async () => {
@@ -2061,6 +2210,7 @@ export default defineConfig(() => {
 
             // 14. Registro Genérico de Pagamentos
             if (urlPath === '/api/stripe/create-payment' && req.method === 'POST') {
+              res.statusCode = 410; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Criação arbitrária de pagamentos desativada.' })); return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', () => {
@@ -2131,6 +2281,7 @@ export default defineConfig(() => {
 
             // 16. Sincronização Push do App com o Servidor
             if (urlPath === '/api/sync' && req.method === 'POST') {
+              if (!await requireOwner(req, res)) return;
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', () => {

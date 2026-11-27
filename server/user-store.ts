@@ -44,7 +44,7 @@ function getPool(): Pool | null {
       password: decodeURIComponent(parsed.password),
       database: parsed.pathname.replace(/^\//, ''),
       connectionLimit: 5,
-      ssl: { rejectUnauthorized: false },
+      ssl: process.env.DATABASE_CA ? { ca: process.env.DATABASE_CA, rejectUnauthorized: true } : undefined,
       timezone: 'Z',
     });
   }
@@ -88,7 +88,7 @@ export function hashPassword(password: string): string {
 
 export function verifyPassword(storedHash: string | undefined, password: string): boolean {
   if (!storedHash) return false;
-  if (!storedHash.startsWith('scrypt$')) return storedHash === password;
+  if (!storedHash.startsWith('scrypt$')) return false;
   const [, salt, expected] = storedHash.split('$');
   if (!salt || !expected) return false;
   const actual = crypto.scryptSync(password, salt, 64).toString('hex');
