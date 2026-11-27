@@ -32,6 +32,14 @@ export default function App() {
   const [passwordLogin, setPasswordLogin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginMode, setLoginMode] = useState<'enter' | 'create'>('enter');
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryStep, setRecoveryStep] = useState<'email' | 'code' | 'password'>('email');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryToken, setRecoveryToken] = useState('');
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoveryMessage, setRecoveryMessage] = useState('');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return localStorage.getItem('areavip_theme_v1') === 'light' ? 'light' : 'dark';
@@ -620,7 +628,51 @@ export default function App() {
   };
 
   const handleForgotPassword = () => {
-    setLoginError('A recuperação por e-mail ainda não está habilitada. Use o login com Google ou fale com a barbearia.');
+    setRecoveryOpen(true);
+    setRecoveryStep('email');
+    setRecoveryError('');
+    setRecoveryMessage('');
+  };
+
+  const handleRecoverySubmit = async () => {
+    const email = emailLogin.trim().toLowerCase();
+    setRecoveryError('');
+    setRecoveryMessage('');
+    if (!email || !email.includes('@')) {
+      setRecoveryError('Informe o e-mail cadastrado para receber o código.');
+      return;
+    }
+    setRecoveryBusy(true);
+    try {
+      if (recoveryStep === 'email') {
+        const response = await fetch('/api/auth/send-recovery-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Não foi possível enviar o código.');
+        setRecoveryStep('code');
+        setRecoveryMessage(data.message || 'Código enviado. Confira seu e-mail.');
+      } else if (recoveryStep === 'code') {
+        const response = await fetch('/api/auth/verify-recovery-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code: recoveryCode }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.resetToken) throw new Error(data.error || 'Código inválido ou expirado.');
+        setRecoveryToken(data.resetToken);
+        setRecoveryStep('password');
+        setRecoveryMessage('Código confirmado. Crie uma nova senha.');
+      } else {
+        const letters = (recoveryPassword.match(/[a-zA-ZÀ-ÖØ-öø-ÿ]/g) || []).length;
+        const numbers = (recoveryPassword.match(/[0-9]/g) || []).length;
+        const specials = (recoveryPassword.match(/[^a-zA-ZÀ-ÖØ-öø-ÿ0-9\s]/g) || []).length;
+        if (letters < 6 || numbers < 4 || specials < 1) throw new Error('A senha precisa ter 6 letras, 4 números e 1 caractere especial.');
+        const response = await fetch('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, resetToken: recoveryToken, newPassword: recoveryPassword }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.user) throw new Error(data.error || 'Não foi possível redefinir a senha.');
+        openAppWithUser(data.user);
+        setRecoveryOpen(false);
+      }
+    } catch (error: any) {
+      setRecoveryError(error?.message || 'Não foi possível concluir a recuperação.');
+    } finally {
+      setRecoveryBusy(false);
+    }
   };
 
   const iframeParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
@@ -711,6 +763,22 @@ export default function App() {
               )}
             </div>
           </div>
+          {recoveryOpen && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 px-4 py-6 backdrop-blur-sm">
+              <div className="w-full max-w-md rounded-3xl border border-[#D4AF37]/50 bg-[#151515] p-6 text-white shadow-2xl">
+                <h2 className="text-xl font-black text-[#F0C83E]">Recuperar senha</h2>
+                <p className="mt-2 text-sm text-slate-300">{recoveryStep === 'email' ? 'Enviaremos um código de 6 dígitos para o seu e-mail.' : recoveryStep === 'code' ? 'Digite o código recebido no e-mail.' : 'Defina uma nova senha para sua conta.'}</p>
+                <div className="mt-5 space-y-3">
+                  {recoveryStep !== 'email' && <input value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="Código de 6 dígitos" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-white outline-none" />}
+                  {recoveryStep === 'password' && <input type="password" value={recoveryPassword} onChange={(e) => setRecoveryPassword(e.target.value)} placeholder="Nova senha" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-white outline-none" />}
+                  {recoveryError && <p className="rounded-xl bg-red-950/70 px-3 py-2 text-sm text-red-200">{recoveryError}</p>}
+                  {recoveryMessage && <p className="rounded-xl bg-emerald-950/70 px-3 py-2 text-sm text-emerald-200">{recoveryMessage}</p>}
+                  <button type="button" onClick={handleRecoverySubmit} disabled={recoveryBusy} className="h-12 w-full rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] font-black text-white disabled:opacity-60">{recoveryBusy ? 'Aguarde...' : recoveryStep === 'email' ? 'Enviar código' : recoveryStep === 'code' ? 'Validar código' : 'Salvar nova senha'}</button>
+                  <button type="button" onClick={() => setRecoveryOpen(false)} className="h-10 w-full rounded-xl bg-white/5 text-sm text-slate-300">Voltar ao login</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
