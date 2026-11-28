@@ -19,6 +19,7 @@ import {
 } from './server/user-store';
 
 const dbPath = path.resolve(__dirname, 'data/db.json');
+const FIREBASE_WEB_API_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyCVeywnkVodSQAWoyBPVtvkwQftH6VmDYk';
 
 interface RecoveryRecord {
   accountId: string;
@@ -115,6 +116,25 @@ async function getAuthenticatedUser(req: any): Promise<any | null> {
     : (db.users || []).find((candidate: any) => candidate.id === session.id && candidate.email?.toLowerCase() === session.email);
   if (!user || user.id !== session.id || user.email?.toLowerCase() !== session.email) return null;
   return user;
+}
+
+async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string; email: string } | null> {
+  if (!idToken || idToken.length > 8192) return null;
+  try {
+    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+    if (!response.ok) return null;
+    const data: any = await response.json();
+    const account = Array.isArray(data?.users) ? data.users[0] : null;
+    const email = String(account?.email || '').trim().toLowerCase();
+    const uid = String(account?.localId || '');
+    return uid && email ? { uid, email } : null;
+  } catch {
+    return null;
+  }
 }
 
 async function requireAuth(req: any, res: any): Promise<any | null> {
@@ -1949,13 +1969,6 @@ export default defineConfig(() => {
 
             // 9.4 Sincronização e Vinculação Direta com Conta Google (Gmail)
             if (urlPath === '/api/auth/google-sync' && req.method === 'POST') {
-              const authenticatedGoogleUser = await getAuthenticatedUser(req);
-              if (!authenticatedGoogleUser) {
-                res.statusCode = 401;
-                res.setHeader('Content-Type', 'application/json');
-                res.end(JSON.stringify({ error: 'Token Google não validado no servidor.' }));
-                return;
-              }
               let bodyStr = '';
               req.on('data', (chunk) => { bodyStr += chunk; });
               req.on('end', async () => {
@@ -1966,6 +1979,14 @@ export default defineConfig(() => {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({ error: 'E-mail do Google é obrigatório.' }));
+                    return;
+                  }
+                  const authenticatedGoogleUser = await getAuthenticatedUser(req);
+                  const verifiedGoogle = authenticatedGoogleUser ? null : await verifyFirebaseIdToken(String(gData.idToken || ''));
+                  if (!authenticatedGoogleUser && (!verifiedGoogle || verifiedGoogle.email !== gEmail || (gData.googleUid && String(gData.googleUid) !== verifiedGoogle.uid))) {
+                    res.statusCode = 401;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Token Google não validado no servidor.' }));
                     return;
                   }
 

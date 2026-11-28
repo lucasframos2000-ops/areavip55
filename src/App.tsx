@@ -115,10 +115,11 @@ export default function App() {
       const syncController = new AbortController();
       const syncTimeout = window.setTimeout(() => syncController.abort(), 6000);
       try {
+        const idToken = await fbUser.getIdToken();
         const syncRes = await fetch('/api/auth/google-sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(baseUser),
+          body: JSON.stringify({ ...baseUser, idToken }),
           signal: syncController.signal,
         });
         if (syncRes.ok) {
