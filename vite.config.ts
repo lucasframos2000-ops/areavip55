@@ -152,6 +152,21 @@ function isOwner(user: any): boolean {
   return user?.role === 'OWNER';
 }
 
+function referralCodeForUser(user: any): string {
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (email === 'lucasframos2000@gmail.com') return 'LUCAS-VIP20';
+  const prefix = String(user?.name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase()
+    .slice(0, 5) || 'CLIENTE';
+  const source = String(user?.id || email).toLowerCase();
+  let hash = 0;
+  for (const char of source) hash = (hash * 31 + char.charCodeAt(0)) % 90;
+  return `${prefix}-VIP${10 + hash}`;
+}
+
 async function requireOwner(req: any, res: any): Promise<any | null> {
   const user = await requireAuth(req, res);
   if (!user) return null;
@@ -1450,6 +1465,52 @@ export default defineConfig(() => {
                 res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({ error: e.message || 'Erro ao resetar faturamento.' }));
               }
+              return;
+            }
+
+            if (urlPath === '/api/referrals/validate' && req.method === 'POST') {
+              const authUser = await requireAuth(req, res);
+              if (!authUser) return;
+              let bodyStr = '';
+              req.on('data', (chunk) => { bodyStr += chunk; });
+              req.on('end', async () => {
+                try {
+                  const body = bodyStr ? JSON.parse(bodyStr) : {};
+                  const code = String(body.code || '').trim().toUpperCase();
+                  if (!/^[A-Z0-9]{2,20}-VIP[0-9]{2}$/.test(code)) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ valid: false, error: 'Código de indicação inválido.' }));
+                    return;
+                  }
+                  const db = getDb();
+                  const managedStore = await ensureUserStore(db.users);
+                  const users = managedStore ? await listUsers() : (db.users || []);
+                  const referrer = users.find((candidate: any) => referralCodeForUser(candidate) === code);
+                  if (!referrer) {
+                    res.statusCode = 404;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ valid: false, error: 'Código de indicação não encontrado entre os clientes cadastrados.' }));
+                    return;
+                  }
+                  if (String(referrer.id) === String(authUser.id)) {
+                    res.statusCode = 400;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ valid: false, error: 'Você não pode usar o próprio código de indicação.' }));
+                    return;
+                  }
+                  res.statusCode = 200;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({
+                    valid: true,
+                    referrer: { id: referrer.id, name: referrer.name, referralCode: code },
+                  }));
+                } catch {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ valid: false, error: 'Não foi possível validar o código de indicação.' }));
+                }
+              });
               return;
             }
 
