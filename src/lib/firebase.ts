@@ -4,7 +4,6 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
   getRedirectResult,
   browserPopupRedirectResolver,
   signOut,
@@ -179,9 +178,6 @@ export const googleSignInForLogin = async (
 ): Promise<{ user: User; accessToken: string | null }> => {
   try {
     isSigningIn = true;
-    // O login acontece no shell que envolve o iframe. Redirect é mais confiável
-    // que popup nesse cenário porque não depende de cookies de terceiros nem de
-    // uma janela OAuth que o navegador possa bloquear ou deixar pendente.
     if (preOpenedWin && !preOpenedWin.closed) {
       try { preOpenedWin.close(); } catch {}
     }
@@ -189,10 +185,13 @@ export const googleSignInForLogin = async (
       sessionStorage.setItem('areavip_google_login_intent_v1', '1');
       localStorage.setItem('areavip_google_login_intent_v1', '1');
     } catch {}
-    await signInWithRedirect(auth, googleLoginProvider, browserPopupRedirectResolver);
-    throw Object.assign(new Error('Redirecionando para login oficial do Google...'), {
-      code: 'auth/redirect-started',
-    });
+    // O popup conclui a autenticação no mesmo documento e devolve o usuário
+    // diretamente ao App, evitando a corrida entre getRedirectResult() e o
+    // carregamento do shell que impedia a abertura da Área VIP.
+    const result = await signInWithPopup(auth, googleLoginProvider, browserPopupRedirectResolver);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) cachedAccessToken = credential.accessToken;
+    return { user: result.user, accessToken: credential?.accessToken || null };
   } finally {
     isSigningIn = false;
   }
