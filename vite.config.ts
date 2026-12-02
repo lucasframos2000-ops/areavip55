@@ -1565,8 +1565,22 @@ export default defineConfig(() => {
                   const patch = bodyStr ? JSON.parse(bodyStr) : {};
                   const db = getDb();
                   const idx = db.appointments.findIndex((a: any) => a.id === aptId);
+                  const existing = idx >= 0 ? db.appointments[idx] : null;
+                  const owns = (item: any) => isOwner(authUser) || item?.clientId === authUser.id || String(item?.clientEmail || item?.userEmail || '').toLowerCase() === String(authUser.email || '').toLowerCase();
+                  if (existing && !owns(existing)) {
+                    res.statusCode = 403;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Agendamento não pertence ao usuário autenticado.' }));
+                    return;
+                  }
+                  if (!existing && !isOwner(authUser) && !owns(patch)) {
+                    res.statusCode = 403;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify({ error: 'Agendamento não pertence ao usuário autenticado.' }));
+                    return;
+                  }
                   if (idx >= 0) {
-                    db.appointments[idx] = { ...db.appointments[idx], ...patch };
+                    db.appointments[idx] = { ...existing, ...patch };
                   } else {
                     db.appointments.unshift({ id: aptId, ...patch });
                   }
@@ -1595,16 +1609,21 @@ export default defineConfig(() => {
                   if (!apt || (!isOwner(authUser) && String(apt.clientId || apt.userId || apt.clientEmail || apt.userEmail || '').toLowerCase() !== String(authUser.id || authUser.email).toLowerCase())) {
                     res.statusCode = 403; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Agendamento não pertence ao usuário autenticado.' })); return;
                   }
-                  if (apt && apt.id) {
-                    const db = getDb();
-                    const idx = db.appointments.findIndex((a: any) => a.id === apt.id);
-                    if (idx >= 0) {
-                      db.appointments[idx] = { ...db.appointments[idx], ...apt };
-                    } else {
-                      db.appointments.unshift(apt);
-                    }
-                    saveDb(db);
+                  if (!apt || !apt.id || !apt.barberId || !apt.serviceId || !apt.date || !apt.time || !apt.clientName || !apt.clientPhone) {
+                    res.statusCode = 400; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Dados obrigatórios do agendamento ausentes.' })); return;
                   }
+                  const db = getDb();
+                  const duration = Math.max(1, Number(apt.durationMinutes) || 40);
+                  const toMinutes = (value: any) => { const [h, m] = String(value || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+                  const start = toMinutes(apt.time), end = start + duration;
+                  const conflict = db.appointments.some((item: any) => item.id !== apt.id && item.barberId === apt.barberId && item.date === apt.date && (item.status === 'confirmed' || item.status === 'completed') && start < toMinutes(item.time) + (Number(item.durationMinutes) || 40) && end > toMinutes(item.time));
+                  if (conflict) {
+                    res.statusCode = 409; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Este horário acabou de ser ocupado. Escolha outro horário.' })); return;
+                  }
+                  const idx = db.appointments.findIndex((a: any) => a.id === apt.id);
+                  if (idx >= 0) db.appointments[idx] = { ...db.appointments[idx], ...apt };
+                  else db.appointments.unshift(apt);
+                  saveDb(db);
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, appointment: apt }));
