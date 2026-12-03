@@ -56,6 +56,16 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    // /admin não é uma rota pública: volta para a entrada normal e remove
+    // qualquer modo administrativo persistido no navegador.
+    try {
+      if (/^\/admin(?:\/|$)/i.test(window.location.pathname)) {
+        localStorage.removeItem('areavip_admin_mode_v1');
+        localStorage.removeItem('areavip_admin_tab_v1');
+        window.history.replaceState({}, '', '/');
+      }
+    } catch {}
+
     validateFirestoreConnection();
     const unsubscribeAuth = initAuth();
     let deferredPrompt: any = null;

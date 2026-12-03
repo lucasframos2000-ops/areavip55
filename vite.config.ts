@@ -506,6 +506,14 @@ export default defineConfig(() => {
             res.setHeader('Pragma', 'no-cache');
             res.setHeader('Expires', '0');
 
+            // O painel administrativo não é uma rota pública.
+            if (/^\/admin(?:\/|$)/i.test(urlPath)) {
+              res.statusCode = 302;
+              res.setHeader('Location', '/');
+              res.end();
+              return;
+            }
+
             if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
               const declaredLength = Number(req.headers['content-length'] || 0);
               if (declaredLength > MAX_JSON_BODY_BYTES) {
