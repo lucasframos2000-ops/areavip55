@@ -909,6 +909,7 @@ export default function App() {
                   {recoveryError && <p className="rounded-xl bg-red-950/70 px-3 py-2 text-sm text-red-200">{recoveryError}</p>}
                   {recoveryMessage && <p className="rounded-xl bg-emerald-950/70 px-3 py-2 text-sm text-emerald-200">{recoveryMessage}</p>}
                   <button type="button" onClick={handleRecoverySubmit} disabled={recoveryBusy} className="h-12 w-full rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] font-black text-white disabled:opacity-60">{recoveryBusy ? 'Aguarde...' : recoveryStep === 'email' ? 'Enviar código' : recoveryStep === 'code' ? 'Validar código' : 'Salvar nova senha'}</button>
+                  {recoveryStep === 'code' && <button type="button" onClick={() => { setRecoveryStep('email'); setRecoveryCode(''); setRecoveryError(''); setRecoveryMessage(''); }} className="h-10 w-full rounded-xl bg-white/5 text-sm font-semibold text-[#F0C83E]">Solicitar novo código</button>}
                   <button type="button" onClick={() => setRecoveryOpen(false)} className="h-10 w-full rounded-xl bg-white/5 text-sm text-slate-300">Voltar ao login</button>
                 </div>
               </div>

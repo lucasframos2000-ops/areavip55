@@ -302,18 +302,20 @@ const STRIPE_CATALOG_PRICES: Record<string, { priceId: string; mode: 'subscripti
 
 function generateUniqueSixDigitCode(db: DbSchema, email: string): string {
   const now = Date.now();
-  const activeOtherCodes = new Set(
+  const activeCodes = new Set(
     Object.entries(db.recoveryCodes || {})
-      .filter(([otherEmail, rec]) => otherEmail !== email && rec && rec.expiresAt > now)
+      .filter(([, rec]) => rec && rec.expiresAt > now)
       .map(([, rec]) => rec.code)
   );
   for (let i = 0; i < 30; i++) {
     const candidate = crypto.randomInt(100000, 1000000).toString();
-    if (!activeOtherCodes.has(candidate)) {
+    if (!activeCodes.has(candidate)) {
       return candidate;
     }
   }
-  return crypto.randomInt(100000, 1000000).toString();
+  let fallback = crypto.randomInt(100000, 1000000).toString();
+  while (activeCodes.has(fallback)) fallback = crypto.randomInt(100000, 1000000).toString();
+  return fallback;
 }
 
 function buildRecoveryEmailContent(userName: string, email: string, code: string) {
