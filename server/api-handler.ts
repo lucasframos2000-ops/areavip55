@@ -1808,6 +1808,31 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                   let targetUser = managedUsers
                     ? await findUserByEmail(rawEmail)
                     : db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
+                  // Contas antigas podem existir somente no navegador após a migração
+                  // para a Vercel. O perfil local cria apenas o registro mínimo; a posse
+                  // continua sendo comprovada pelo código enviado ao próprio e-mail.
+                  const localAccount = data.localAccount && typeof data.localAccount === 'object'
+                    ? data.localAccount
+                    : null;
+                  if (!targetUser && localAccount?.email && String(localAccount.email).trim().toLowerCase() === rawEmail) {
+                    const migratedUser = {
+                      id: `local_${crypto.createHash('sha256').update(rawEmail).digest('hex').slice(0, 32)}`,
+                      name: String(localAccount.name || rawEmail.split('@')[0]).slice(0, 255),
+                      email: rawEmail,
+                      phone: String(localAccount.phone || '').slice(0, 64),
+                      role: localAccount.role === 'ADMIN' ? 'CLIENT' : String(localAccount.role || 'CLIENT'),
+                      avatarUrl: typeof localAccount.avatarUrl === 'string' ? localAccount.avatarUrl.slice(0, 2000) : undefined,
+                      createdAt: typeof localAccount.createdAt === 'string' ? localAccount.createdAt : new Date().toISOString(),
+                    };
+                    if (managedUsers) {
+                      await upsertUser(migratedUser);
+                      targetUser = await findUserByEmail(rawEmail);
+                    } else {
+                      db.users.push(migratedUser);
+                      targetUser = migratedUser;
+                      saveDb(db);
+                    }
+                  }
                   if (!targetUser) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');

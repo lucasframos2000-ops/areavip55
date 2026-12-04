@@ -678,7 +678,32 @@ export default function App() {
     setRecoveryBusy(true);
     try {
       if (recoveryStep === 'email') {
-        const response = await fetch('/api/auth/send-recovery-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+        let localAccount: any = null;
+        try {
+          const saved = localStorage.getItem('areavip_permanent_user_v1')
+            || localStorage.getItem('areavip_current_user_v1')
+            || localStorage.getItem('areavip_saved_session_v1');
+          const parsed = saved ? JSON.parse(saved) : null;
+          if (parsed?.email && parsed.email.trim().toLowerCase() === email) {
+            localAccount = {
+              id: parsed.id || parsed.uid,
+              name: parsed.name,
+              email,
+              phone: parsed.phone || '',
+              role: parsed.role || 'CLIENT',
+              avatarUrl: parsed.avatarUrl,
+              googleLinked: Boolean(parsed.googleLinked),
+              googleUid: parsed.googleUid,
+              createdAt: parsed.createdAt,
+              updatedAt: parsed.updatedAt,
+            };
+          }
+        } catch {}
+        const response = await fetch('/api/auth/send-recovery-code', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, localAccount }),
+        });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(RECOVERY_GENERIC_ERROR);
         setRecoveryStep('code');
