@@ -27,6 +27,7 @@ const sanitizeRecoveryFailure = (_data: any = {}) => ({
 
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const recoveryCodeRefs = useRef<Array<HTMLInputElement | null>>([]);
   const finalizedLoginUidRef = useRef<string | null>(null);
   // A tela de login é sempre a primeira tela da aplicação. Uma sessão salva
   // não deve liberar o iframe antes de uma nova autenticação explícita.
@@ -667,6 +668,28 @@ export default function App() {
     setRecoveryMessage('');
   };
 
+  const handleRecoveryCodeChange = (index: number, value: string) => {
+    const digit = value.replace(/\D/g, '').slice(-1);
+    const digits = recoveryCode.padEnd(6, '').split('');
+    digits[index] = digit;
+    setRecoveryCode(digits.join('').replace(/\s/g, '').slice(0, 6));
+    if (digit && index < 5) recoveryCodeRefs.current[index + 1]?.focus();
+  };
+
+  const handleRecoveryCodeKeyDown = (index: number, event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Backspace' && !recoveryCode[index] && index > 0) {
+      recoveryCodeRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleRecoveryCodePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    event.preventDefault();
+    setRecoveryCode(pasted);
+    recoveryCodeRefs.current[Math.min(pasted.length, 6) - 1]?.focus();
+  };
+
   const handleRecoverySubmit = async () => {
     const email = emailLogin.trim().toLowerCase();
     setRecoveryError('');
@@ -863,7 +886,25 @@ export default function App() {
                 <h2 className="text-xl font-black text-[#F0C83E]">Recuperar senha</h2>
                 <p className="mt-2 text-sm text-slate-300">{recoveryStep === 'email' ? 'Enviaremos um código de 6 dígitos para o seu e-mail.' : recoveryStep === 'code' ? 'Digite o código recebido no e-mail.' : 'Defina uma nova senha para sua conta.'}</p>
                 <div className="mt-5 space-y-3">
-                  {recoveryStep !== 'email' && <input value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="Código de 6 dígitos" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-white outline-none" />}
+                  {recoveryStep === 'code' && (
+                    <div className="flex justify-center gap-2" aria-label="Código de 6 dígitos">
+                      {Array.from({ length: 6 }, (_, index) => (
+                        <input
+                          key={index}
+                          ref={(element) => { recoveryCodeRefs.current[index] = element; }}
+                          value={recoveryCode[index] || ''}
+                          onChange={(event) => handleRecoveryCodeChange(index, event.target.value)}
+                          onKeyDown={(event) => handleRecoveryCodeKeyDown(index, event)}
+                          onPaste={handleRecoveryCodePaste}
+                          inputMode="numeric"
+                          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                          maxLength={1}
+                          aria-label={`Dígito ${index + 1}`}
+                          className="h-12 w-10 rounded-xl border border-[#D4AF37]/35 bg-black text-center text-xl font-black text-white outline-none focus:border-[#F0C83E]"
+                        />
+                      ))}
+                    </div>
+                  )}
                   {recoveryStep === 'password' && <input type="password" value={recoveryPassword} onChange={(e) => setRecoveryPassword(e.target.value)} placeholder="Nova senha" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-white outline-none" />}
                   {recoveryError && <p className="rounded-xl bg-red-950/70 px-3 py-2 text-sm text-red-200">{recoveryError}</p>}
                   {recoveryMessage && <p className="rounded-xl bg-emerald-950/70 px-3 py-2 text-sm text-emerald-200">{recoveryMessage}</p>}
