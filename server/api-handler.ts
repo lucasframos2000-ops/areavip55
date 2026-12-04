@@ -374,7 +374,7 @@ async function sendRecoveryEmail(params: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: process.env.RESEND_FROM || `Barbearia Área VIP <${defaultSenderEmail}>`,
+          from: process.env.RESEND_FROM || 'Área VIP Barbearia <onboarding@resend.dev>',
           reply_to: process.env.RESEND_REPLY_TO || defaultSenderEmail,
           to: [to],
           subject,
@@ -1831,6 +1831,26 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                       db.users.push(migratedUser);
                       targetUser = migratedUser;
                       saveDb(db);
+                    }
+                  }
+                  // Se a conta antiga não estiver disponível nem no banco nem no
+                  // navegador, o acesso ao e-mail é a prova necessária: criamos um
+                  // registro mínimo e só permitimos a troca após o código correto.
+                  if (!targetUser) {
+                    const emailOnlyUser = {
+                      id: `email_${crypto.createHash('sha256').update(rawEmail).digest('hex').slice(0, 32)}`,
+                      name: rawEmail.split('@')[0].slice(0, 255),
+                      email: rawEmail,
+                      phone: '',
+                      role: 'CLIENT',
+                      createdAt: new Date().toISOString(),
+                    };
+                    if (managedUsers) {
+                      await upsertUser(emailOnlyUser);
+                      targetUser = await findUserByEmail(rawEmail);
+                    } else {
+                      db.users.push(emailOnlyUser);
+                      targetUser = emailOnlyUser;
                     }
                   }
                   if (!targetUser) {
