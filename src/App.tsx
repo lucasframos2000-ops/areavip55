@@ -19,6 +19,11 @@ const getSessionCookieAttributes = () =>
     : 'SameSite=Lax';
 
 const MAX_LOGIN_ATTEMPTS = 10;
+const RECOVERY_GENERIC_ERROR = 'Não foi possível concluir a recuperação. Tente novamente.';
+
+const sanitizeRecoveryFailure = (_data: any = {}) => ({
+  error: RECOVERY_GENERIC_ERROR,
+});
 
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -32,6 +37,7 @@ export default function App() {
   const [loginAttempts, setLoginAttempts] = useState(0);
   const [nameLogin, setNameLogin] = useState('');
   const [emailLogin, setEmailLogin] = useState('');
+  const [phoneLogin, setPhoneLogin] = useState('');
   const [passwordLogin, setPasswordLogin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginMode, setLoginMode] = useState<'enter' | 'create'>('enter');
@@ -257,7 +263,7 @@ export default function App() {
             await completeFirebaseLogin(redirectRes.user);
           } else if (redirectRes && 'error' in redirectRes) {
             try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
-            setLoginError(redirectRes.error);
+            setLoginError('Erro ao conectar. Tente novamente.');
           }
         })
         .catch(() => {});
@@ -303,23 +309,17 @@ export default function App() {
           try {
             data = rawText ? JSON.parse(rawText) : {};
           } catch {
-            data = { error: 'Resposta inesperada do servidor ao enviar o código.' };
+            data = {};
           }
-          return { ok: resp.ok, data };
+          return { ok: resp.ok, data: resp.ok ? data : sanitizeRecoveryFailure(data) };
         } finally {
           window.clearTimeout(timeoutId);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError') {
-          return { ok: false, data: { error: 'Tempo esgotado ao enviar o código. Tente novamente.' } };
+          return { ok: false, data: sanitizeRecoveryFailure() };
         }
-        const msg =
-          err?.code === 'auth/popup-closed-by-user'
-            ? 'Autorização com o Gmail cancelada. Para enviar o código para seu e-mail, confirme o acesso ao Gmail.'
-            : err?.code === 'auth/popup-blocked'
-            ? 'O navegador bloqueou a janela de login do Google. Libere pop-ups para enviar o código via Gmail.'
-            : formatGoogleAuthError(err);
-        return { ok: false, data: { error: msg } };
+        return { ok: false, data: sanitizeRecoveryFailure() };
       }
     };
 
@@ -340,17 +340,17 @@ export default function App() {
         });
         const rawText = await resp.text().catch(() => '');
         let data: any = {};
-        try {
-          data = rawText ? JSON.parse(rawText) : {};
-        } catch {
-          data = { error: 'Resposta inválida do servidor ao verificar o código.' };
-        }
-        return { ok: resp.ok, data };
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            data = {};
+          }
+        return { ok: resp.ok, data: resp.ok ? data : sanitizeRecoveryFailure(data) };
       } catch (err: any) {
         if (err?.name === 'AbortError') {
-          return { ok: false, data: { error: 'Tempo esgotado ao verificar o código. Tente novamente.' } };
+          return { ok: false, data: sanitizeRecoveryFailure() };
         }
-        return { ok: false, data: { error: 'Não foi possível conectar ao servidor para verificar o código.' } };
+        return { ok: false, data: sanitizeRecoveryFailure() };
       } finally {
         window.clearTimeout(timeoutId);
       }
@@ -373,17 +373,17 @@ export default function App() {
         });
         const rawText = await resp.text().catch(() => '');
         let data: any = {};
-        try {
-          data = rawText ? JSON.parse(rawText) : {};
-        } catch {
-          data = { error: 'Resposta inválida do servidor ao salvar a nova senha.' };
-        }
-        return { ok: resp.ok, data };
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            data = {};
+          }
+        return { ok: resp.ok, data: resp.ok ? data : sanitizeRecoveryFailure(data) };
       } catch (err: any) {
         if (err?.name === 'AbortError') {
-          return { ok: false, data: { error: 'Tempo esgotado ao salvar a nova senha. Tente novamente.' } };
+          return { ok: false, data: sanitizeRecoveryFailure() };
         }
-        return { ok: false, data: { error: 'Erro de conexão ao salvar a nova senha.' } };
+        return { ok: false, data: sanitizeRecoveryFailure() };
       } finally {
         window.clearTimeout(timeoutId);
       }
@@ -622,12 +622,24 @@ export default function App() {
       setLoginError('Informe seu nome completo para criar a conta.');
       return;
     }
+    if (loginMode === 'create') {
+      const email = identifier.toLowerCase();
+      const phoneDigits = phoneLogin.replace(/\D/g, '');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phoneDigits.length < 8 || phoneDigits.length > 15) {
+        setLoginError('Informe um e-mail e um telefone válidos para criar a conta.');
+        return;
+      }
+      if (passwordLogin.length < 6 || passwordLogin.length > 128) {
+        setLoginError('A senha deve ter entre 6 e 128 caracteres.');
+        return;
+      }
+    }
     setLoginPending(true);
     setLoginError('');
     try {
       const endpoint = loginMode === 'create' ? '/api/auth/register' : '/api/auth/login';
       const payload = loginMode === 'create'
-        ? { name: nameLogin.trim(), email: identifier, phone: '', password: passwordLogin }
+        ? { name: nameLogin.trim(), email: identifier.toLowerCase(), phone: phoneLogin.trim(), password: passwordLogin }
         : { identifier, password: passwordLogin };
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -668,29 +680,29 @@ export default function App() {
       if (recoveryStep === 'email') {
         const response = await fetch('/api/auth/send-recovery-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Não foi possível enviar o código.');
+        if (!response.ok) throw new Error(RECOVERY_GENERIC_ERROR);
         setRecoveryStep('code');
-        setRecoveryMessage(data.message || 'Código enviado. Confira seu e-mail.');
+        setRecoveryMessage('Código enviado. Confira seu e-mail.');
       } else if (recoveryStep === 'code') {
         const response = await fetch('/api/auth/verify-recovery-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code: recoveryCode }) });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.resetToken) throw new Error(data.error || 'Código inválido ou expirado.');
+        if (!response.ok || !data.resetToken) throw new Error(RECOVERY_GENERIC_ERROR);
         setRecoveryToken(data.resetToken);
         setRecoveryStep('password');
         setRecoveryMessage('Código confirmado. Crie uma nova senha.');
       } else {
-        const letters = (recoveryPassword.match(/[a-zA-ZÀ-ÖØ-öø-ÿ]/g) || []).length;
-        const numbers = (recoveryPassword.match(/[0-9]/g) || []).length;
-        const specials = (recoveryPassword.match(/[^a-zA-ZÀ-ÖØ-öø-ÿ0-9\s]/g) || []).length;
-        if (letters < 6 || numbers < 4 || specials < 1) throw new Error('A senha precisa ter 6 letras, 4 números e 1 caractere especial.');
+        if (recoveryPassword.length < 6 || recoveryPassword.length > 128) {
+          setRecoveryError('A nova senha deve ter entre 6 e 128 caracteres.');
+          return;
+        }
         const response = await fetch('/api/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, resetToken: recoveryToken, newPassword: recoveryPassword }) });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.user) throw new Error(data.error || 'Não foi possível redefinir a senha.');
+        if (!response.ok || !data.user) throw new Error(RECOVERY_GENERIC_ERROR);
         openAppWithUser(data.user);
         setRecoveryOpen(false);
       }
     } catch (error: any) {
-      setRecoveryError(error?.message || 'Não foi possível concluir a recuperação.');
+      setRecoveryError(RECOVERY_GENERIC_ERROR);
     } finally {
       setRecoveryBusy(false);
     }
@@ -748,10 +760,18 @@ export default function App() {
                 )}
                 <label className="block">
                   <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
-                    <UserRound className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> E-mail ou Telefone
+                    <UserRound className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> {loginMode === 'create' ? 'E-mail' : 'E-mail ou Telefone'}
                   </span>
-                  <input type="text" value={emailLogin ?? ''} onChange={(event) => setEmailLogin(event.target.value)} autoComplete="username" placeholder="seu@email.com ou (27) 99999-9999" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
+                  <input type={loginMode === 'create' ? 'email' : 'text'} value={emailLogin ?? ''} onChange={(event) => setEmailLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'email' : 'username'} placeholder={loginMode === 'create' ? 'seu@email.com' : 'seu@email.com ou (27) 99999-9999'} className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
                 </label>
+                {loginMode === 'create' && (
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
+                      <UserRound className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> Telefone
+                    </span>
+                    <input type="tel" value={phoneLogin ?? ''} onChange={(event) => setPhoneLogin(event.target.value)} autoComplete="tel" placeholder="(27) 99999-9999" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
+                  </label>
+                )}
                 <label className="block">
                   <span className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
                     <span className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> Senha</span>

@@ -13,6 +13,7 @@ import {
   findUserByEmail,
   findUserByIdentifier,
   hashPassword,
+  normalizePhoneDigits,
   updateUserPassword,
   upsertUser,
   verifyPassword,
@@ -63,6 +64,7 @@ function getSessionCookieAttributes(req: any): string {
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const MAX_JSON_BODY_BYTES = 1024 * 1024;
+const RECOVERY_GENERIC_ERROR = 'Não foi possível concluir a recuperação. Tente novamente.';
 const loginAttempts = new Map<string, number[]>()
 
 function encodeSessionPart(value: string): string {
@@ -186,7 +188,10 @@ function getClientAddress(req: any): string {
 
 function consumeLoginAttempt(req: any, identifier: string): boolean {
   const now = Date.now();
-  const key = `${getClientAddress(req)}:${identifier.trim().toLowerCase() || 'unknown'}`;
+  const normalizedIdentifier = identifier.includes('@')
+    ? identifier.trim().toLowerCase()
+    : normalizePhoneDigits(identifier) || identifier.trim().toLowerCase();
+  const key = `${getClientAddress(req)}:${normalizedIdentifier || 'unknown'}`;
   const recent = (loginAttempts.get(key) || []).filter((timestamp) => now - timestamp < 60_000);
   if (recent.length >= 10) {
     loginAttempts.set(key, recent);
@@ -355,7 +360,7 @@ async function sendRecoveryEmail(params: {
   userName: string;
   code: string;
   gmailBearerToken?: string;
-}): Promise<{ delivered: boolean; channel?: string; needsGmailOAuth?: boolean; error?: string }> {
+}): Promise<{ delivered: boolean; channel?: string; error?: string }> {
   const { to, userName, code, gmailBearerToken } = params;
   const { subject, text, html } = buildRecoveryEmailContent(userName, to, code);
   const defaultSenderEmail = 'barbearia.area.vip01@gmail.com';
@@ -434,7 +439,7 @@ async function sendRecoveryEmail(params: {
         headers: { Authorization: `Bearer ${gmailBearerToken}` },
       });
       if (!userInfoRes.ok) {
-        return { delivered: false, needsGmailOAuth: true, error: 'Sessão do Gmail expirada. Confirme sua conta Google novamente.' };
+        return { delivered: false, error: 'Sessão do Gmail expirada.' };
       }
       const userInfo = (await userInfoRes.json()) as { email?: string; verified_email?: boolean };
       const tokenEmail = (userInfo.email || '').trim().toLowerCase();
@@ -474,7 +479,7 @@ async function sendRecoveryEmail(params: {
       if (!gmailRes.ok) {
         const gErr = await gmailRes.text().catch(() => '');
         if (gmailRes.status === 401 || gmailRes.status === 403) {
-          return { delivered: false, needsGmailOAuth: true, error: 'Permissão do Gmail necessária para enviar o e-mail.' };
+          return { delivered: false, error: 'Permissão de envio não disponível.' };
         }
         return { delivered: false, error: `Erro ao enviar via Gmail (${gmailRes.status}): ${gErr || gmailRes.statusText}` };
       }
@@ -487,8 +492,7 @@ async function sendRecoveryEmail(params: {
 
   return {
     delivered: false,
-    needsGmailOAuth: true,
-    error: 'Confirme o envio pelo Gmail conectado ou configure credenciais SMTP/Resend no servidor.',
+    error: 'Nenhum canal de envio disponível.',
   };
 }
 
@@ -1657,7 +1661,6 @@ export default defineConfig(() => {
                 res.end(JSON.stringify({
                   success: true,
                   hasCode: true,
-                  email: rawEmail,
                   expiresAt: rec.expiresAt,
                   verified: !!rec.verified
                 }));
@@ -1668,8 +1671,7 @@ export default defineConfig(() => {
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({
                 success: true,
-                hasCode: false,
-                email: rawEmail
+                hasCode: false
               }));
               return;
             }
@@ -1684,12 +1686,13 @@ export default defineConfig(() => {
                   const rawEmail = (data.email || '').trim().toLowerCase();
                   const name = (data.name || '').trim();
                   const phone = (data.phone || '').trim();
+                  const phoneDigits = normalizePhoneDigits(phone);
                   const password = (data.password || '').toString();
 
-                  if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || !name || name.length > 120 || phone.length > 32 || password.length < 6 || password.length > 128) {
+                  if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || !name || name.length > 120 || phone.length > 32 || phoneDigits.length < 8 || phoneDigits.length > 15 || password.length < 6 || password.length > 128) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Informe nome, e-mail válido e uma senha entre 6 e 128 caracteres.' }));
+                    res.end(JSON.stringify({ error: 'Informe nome, e-mail, telefone e uma senha entre 6 e 128 caracteres.' }));
                     return;
                   }
 
@@ -1698,10 +1701,12 @@ export default defineConfig(() => {
                   if (!Array.isArray(db.users)) db.users = [];
                   const existingIdx = db.users.findIndex((u: any) => u.email && u.email.toLowerCase() === rawEmail);
                   const existingUser = managedUsers ? await findUserByEmail(rawEmail) : (existingIdx >= 0 ? db.users[existingIdx] : null);
-                  if (existingIdx >= 0 || existingUser) {
+                  const localPhoneUser = (db.users || []).find((u: any) => normalizePhoneDigits(u.phone).length >= 8 && normalizePhoneDigits(u.phone) === phoneDigits);
+                  const managedPhoneUser = managedUsers ? await findUserByIdentifier(phone) : null;
+                  if (existingIdx >= 0 || existingUser || localPhoneUser || managedPhoneUser) {
                     res.statusCode = 409;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Já existe uma conta cadastrada com este e-mail.' }));
+                    res.end(JSON.stringify({ error: 'Já existe uma conta cadastrada com este e-mail ou telefone.' }));
                     return;
                   }
 
@@ -1727,9 +1732,10 @@ export default defineConfig(() => {
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, user: safeUser }));
                 } catch (e: any) {
+                  console.error('[Auth] Falha ao registrar conta:', e?.message || e);
                   res.statusCode = 400;
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ error: e.message || 'Erro ao registrar conta.' }));
+                  res.end(JSON.stringify({ error: 'Não foi possível criar sua conta. Tente novamente.' }));
                 }
               });
               return;
@@ -1742,7 +1748,7 @@ export default defineConfig(() => {
                 try {
                   const data = bodyStr ? JSON.parse(bodyStr) : {};
                   const identifier = (data.identifier || data.email || '').trim().toLowerCase();
-                  const digits = identifier.replace(/\D/g, '');
+                  const digits = normalizePhoneDigits(identifier);
                   const password = (data.password || '').toString();
 
                   if (!consumeLoginAttempt(req, identifier)) {
@@ -1757,7 +1763,7 @@ export default defineConfig(() => {
                   const managedUsers = await ensureUserStore(db.users);
                   const localUser = (db.users || []).find((u: any) =>
                     (u.email && u.email.toLowerCase() === identifier) ||
-                    (digits.length >= 8 && u.phone && u.phone.replace(/\D/g, '') === digits)
+                    (digits.length >= 8 && u.phone && normalizePhoneDigits(u.phone) === digits)
                   );
                   const user = managedUsers ? await findUserByIdentifier(identifier) : localUser;
 
@@ -1782,9 +1788,10 @@ export default defineConfig(() => {
                   res.setHeader('Content-Type', 'application/json');
                   res.end(JSON.stringify({ success: true, user: safeUser }));
                 } catch (e: any) {
+                  console.error('[Auth] Falha ao autenticar:', e?.message || e);
                   res.statusCode = 400;
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ error: e.message || 'Erro ao fazer login.' }));
+                  res.end(JSON.stringify({ error: 'Erro ao conectar. Tente novamente.' }));
                 }
               });
               return;
@@ -1801,7 +1808,7 @@ export default defineConfig(() => {
                   if (!rawEmail || !rawEmail.includes('@')) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Por favor, informe um endereço de e-mail / Gmail válido.' }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1812,11 +1819,9 @@ export default defineConfig(() => {
                     ? await findUserByEmail(rawEmail)
                     : db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
                   if (!targetUser) {
-                    res.statusCode = 404;
+                    res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({
-                      error: 'Nenhuma conta cadastrada encontrada para este e-mail. Verifique o endereço digitado ou crie sua conta.'
-                    }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1837,12 +1842,11 @@ export default defineConfig(() => {
                   });
 
                   if (!delivery.delivered) {
-                    res.statusCode = delivery.needsGmailOAuth ? 428 : 400;
+                    res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({
                       success: false,
-                      needsGmailOAuth: !!delivery.needsGmailOAuth,
-                      error: delivery.error || 'Não foi possível enviar o código para o seu e-mail.'
+                      error: RECOVERY_GENERIC_ERROR
                     }));
                     return;
                   }
@@ -1863,15 +1867,13 @@ export default defineConfig(() => {
                   res.end(JSON.stringify({
                     success: true,
                     emailSent: true,
-                    email: rawEmail,
-                    expiresAt,
-                    deliveryChannel: delivery.channel,
-                    message: `Código único de 6 dígitos enviado para ${rawEmail}. Confira sua caixa de entrada e spam.`
+                    message: 'Código enviado. Confira seu e-mail e a caixa de spam.'
                   }));
                 } catch (e: any) {
+                  console.error('[Recovery] Falha ao enviar código:', e?.message || e);
                   res.statusCode = 400;
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ error: e.message || 'Erro ao processar solicitação de recuperação.' }));
+                  res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                 }
               });
               return;
@@ -1890,7 +1892,7 @@ export default defineConfig(() => {
                   if (inputCode.length !== 6) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Digite os 6 dígitos exatos do código recebido no e-mail.' }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1904,7 +1906,7 @@ export default defineConfig(() => {
                   if (!targetUser || !rec || rec.email !== rawEmail || rec.accountId !== targetUser.id) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Nenhum código ativo vinculado a esta conta. Solicite um novo código.' }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1913,7 +1915,7 @@ export default defineConfig(() => {
                     saveDb(db);
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'O código de verificação expirou (validade de 15 minutos). Solicite um novo código.' }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1923,7 +1925,7 @@ export default defineConfig(() => {
                     saveDb(db);
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Limite de tentativas excedido. Por segurança, solicite um novo código.' }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1933,12 +1935,9 @@ export default defineConfig(() => {
 
                   if (!isMatch) {
                     saveDb(db);
-                    const remaining = Math.max(0, 5 - rec.attempts);
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({
-                      error: `Código incorreto para a conta ${rawEmail}. Restam ${remaining} tentativa(s).`
-                    }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -1952,14 +1951,14 @@ export default defineConfig(() => {
                   res.end(JSON.stringify({
                     success: true,
                     verified: true,
-                    email: rawEmail,
                     resetToken,
-                    message: 'Código confirmado para sua conta! Defina sua nova senha.'
+                    message: 'Código confirmado. Defina uma nova senha.'
                   }));
                 } catch (e: any) {
+                  console.error('[Recovery] Falha ao verificar código:', e?.message || e);
                   res.statusCode = 400;
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ error: e.message || 'Erro ao verificar código.' }));
+                  res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                 }
               });
               return;
@@ -1993,38 +1992,17 @@ export default defineConfig(() => {
                     rec.accountId !== targetUser.id ||
                     Date.now() > rec.expiresAt
                   ) {
-                    res.statusCode = 403;
+                    res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Sessão de recuperação inválida ou expirada para esta conta. Confirme o código novamente.' }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
-                  // Validação rigorosa dos critérios solicitados pelo usuário:
-                  // 1) Pelo menos 1 caractere especial
-                  // 2) Pelo menos 6 letras
-                  // 3) Pelo menos 4 números
-                  const lettersCount = (newPassword.match(/[a-zA-ZÀ-ÖØ-öø-ÿ]/g) || []).length;
-                  const numbersCount = (newPassword.match(/[0-9]/g) || []).length;
-                  const specialCharsCount = (newPassword.match(/[^a-zA-ZÀ-ÖØ-öø-ÿ0-9\s]/g) || []).length;
-
-                  const validationErrors: string[] = [];
-                  if (lettersCount < 6) {
-                    validationErrors.push(`A senha deve conter pelo menos 6 letras (atualmente possui ${lettersCount}).`);
-                  }
-                  if (numbersCount < 4) {
-                    validationErrors.push(`A senha deve conter pelo menos 4 números (atualmente possui ${numbersCount}).`);
-                  }
-                  if (specialCharsCount < 1) {
-                    validationErrors.push('A senha deve conter pelo menos 1 caractere especial (ex: @, #, $, %, &, *, !, ?, ., -).');
-                  }
-
-                  if (validationErrors.length > 0) {
+                  // A senha pode usar letras, números ou símbolos; o limite é apenas de tamanho.
+                  if (newPassword.length < 6 || newPassword.length > 128) {
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({
-                      error: validationErrors.join(' '),
-                      details: { lettersCount, numbersCount, specialCharsCount }
-                    }));
+                    res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                     return;
                   }
 
@@ -2047,9 +2025,10 @@ export default defineConfig(() => {
                     user: safeUser
                   }));
                 } catch (e: any) {
+                  console.error('[Recovery] Falha ao redefinir senha:', e?.message || e);
                   res.statusCode = 400;
                   res.setHeader('Content-Type', 'application/json');
-                  res.end(JSON.stringify({ error: e.message || 'Erro ao redefinir senha.' }));
+                  res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
                 }
               });
               return;

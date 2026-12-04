@@ -97,6 +97,10 @@ export function verifyPassword(storedHash: string | undefined, password: string)
   return expectedBuffer.length === actualBuffer.length && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
 }
 
+export function normalizePhoneDigits(value: unknown): string {
+  return String(value || '').replace(/\D/g, '');
+}
+
 function normalizeUser(user: any): StoredUser {
   const now = new Date().toISOString();
   return {
@@ -191,10 +195,10 @@ export async function findUserByIdentifier(identifier: string): Promise<StoredUs
   const db = getPool();
   if (!db || !(await ensureUserStore())) return null;
   const email = identifier.trim().toLowerCase();
-  const digits = email.replace(/\D/g, '');
+  const digits = normalizePhoneDigits(email);
   const [rows] = await db.execute<UserRow[]>(
     digits.length >= 8
-      ? 'SELECT * FROM areavip_users WHERE email = ? OR REPLACE(REPLACE(REPLACE(phone, \'-\', \'\'), \'(\', \'\'), \')\', \'\') = ? LIMIT 1'
+      ? 'SELECT * FROM areavip_users WHERE email = ? OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, \'-\', \'\'), \'(\', \'\'), \')\', \'\'), \' \', \'\'), \'+\', \'\'), \'.\', \'\'), \'/\', \'\') = ? LIMIT 1'
       : 'SELECT * FROM areavip_users WHERE email = ? LIMIT 1',
     digits.length >= 8 ? [email, digits] : [email],
   );
