@@ -14,6 +14,9 @@ import {
   normalizePhoneDigits,
   updateUserPassword,
   upsertUser,
+  upsertRecoveryCode,
+  findRecoveryCode,
+  deleteRecoveryCode,
   verifyPassword,
 } from './user-store.js';
 
@@ -1888,7 +1891,7 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                     return;
                   }
 
-                  db.recoveryCodes[rawEmail] = {
+                  const recoveryRecord = {
                     accountId: targetUser.id,
                     email: rawEmail,
                     code,
@@ -1897,7 +1900,12 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                     verified: false,
                     deliveryChannel: delivery.channel,
                   };
-                  saveDb(db);
+                  if (managedUsers) {
+                    await upsertRecoveryCode(recoveryRecord);
+                  } else {
+                    db.recoveryCodes[rawEmail] = recoveryRecord;
+                    saveDb(db);
+                  }
 
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
@@ -1938,7 +1946,9 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                   const targetUser = managedUsers
                     ? await findUserByEmail(rawEmail)
                     : (db.users || []).find((u: any) => u.email && u.email.toLowerCase() === rawEmail);
-                  const rec = db.recoveryCodes ? db.recoveryCodes[rawEmail] : null;
+                  const rec = managedUsers
+                    ? await findRecoveryCode(rawEmail)
+                    : (db.recoveryCodes ? db.recoveryCodes[rawEmail] : null);
 
                   if (!targetUser || !rec || rec.email !== rawEmail || rec.accountId !== targetUser.id) {
                     res.statusCode = 400;
@@ -1948,8 +1958,11 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                   }
 
                   if (Date.now() > rec.expiresAt) {
-                    delete db.recoveryCodes![rawEmail];
-                    saveDb(db);
+                    if (managedUsers) await deleteRecoveryCode(rawEmail);
+                    else {
+                      delete db.recoveryCodes![rawEmail];
+                      saveDb(db);
+                    }
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
@@ -1958,8 +1971,11 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
 
                   rec.attempts = (rec.attempts || 0) + 1;
                   if (rec.attempts > 5) {
-                    delete db.recoveryCodes![rawEmail];
-                    saveDb(db);
+                    if (managedUsers) await deleteRecoveryCode(rawEmail);
+                    else {
+                      delete db.recoveryCodes![rawEmail];
+                      saveDb(db);
+                    }
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
@@ -1971,7 +1987,8 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                   const isMatch = expectedBuf.length === inputBuf.length && crypto.timingSafeEqual(expectedBuf, inputBuf);
 
                   if (!isMatch) {
-                    saveDb(db);
+                    if (managedUsers) await upsertRecoveryCode(rec);
+                    else saveDb(db);
                     res.statusCode = 400;
                     res.setHeader('Content-Type', 'application/json');
                     res.end(JSON.stringify({ error: RECOVERY_GENERIC_ERROR }));
@@ -1981,7 +1998,8 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                   rec.verified = true;
                   const resetToken = `tok_${crypto.randomBytes(24).toString('hex')}`;
                   rec.resetToken = resetToken;
-                  saveDb(db);
+                  if (managedUsers) await upsertRecoveryCode(rec);
+                  else saveDb(db);
 
                   res.statusCode = 200;
                   res.setHeader('Content-Type', 'application/json');
@@ -2018,7 +2036,9 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                     ? db.users.find((u: any) => u.email && u.email.toLowerCase() === rawEmail)
                     : null;
                   const targetUser = managedUsers ? await findUserByEmail(rawEmail) : localTargetUser;
-                  const rec = db.recoveryCodes ? db.recoveryCodes[rawEmail] : null;
+                  const rec = managedUsers
+                    ? await findRecoveryCode(rawEmail)
+                    : (db.recoveryCodes ? db.recoveryCodes[rawEmail] : null);
 
                   if (
                     !targetUser ||
@@ -2048,9 +2068,10 @@ export async function handleApiRequest(req: any, res: any, next: () => void = ()
                   if (managedUsers) await updateUserPassword(rawEmail, newPassword);
 
                   // Invalida o código de uso único
-                  delete db.recoveryCodes![rawEmail];
+                  if (managedUsers) await deleteRecoveryCode(rawEmail);
+                  else delete db.recoveryCodes![rawEmail];
                   const { passwordHash: _, ...safeUser } = targetUser;
-                  saveDb(db);
+                  if (!managedUsers) saveDb(db);
 
                   setSessionCookie(res, req, targetUser);
 

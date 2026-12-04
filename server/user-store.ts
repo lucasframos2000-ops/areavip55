@@ -29,6 +29,28 @@ interface UserRow extends RowDataPacket {
   updated_at: Date | string | null;
 }
 
+export interface RecoveryCodeRecord {
+  accountId: string;
+  email: string;
+  code: string;
+  expiresAt: number;
+  attempts: number;
+  verified?: boolean;
+  resetToken?: string;
+  deliveryChannel?: string;
+}
+
+interface RecoveryCodeRow extends RowDataPacket {
+  account_id: string;
+  email: string;
+  code: string;
+  expires_at: number;
+  attempts: number;
+  verified: number;
+  reset_token: string | null;
+  delivery_channel: string | null;
+}
+
 let pool: Pool | null = null;
 let ready: Promise<boolean> | null = null;
 
@@ -166,6 +188,20 @@ export async function ensureUserStore(fileUsers: any[] = []): Promise<boolean> {
           INDEX idx_areavip_users_phone (phone)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS areavip_recovery_codes (
+          email VARCHAR(320) NOT NULL PRIMARY KEY,
+          account_id VARCHAR(191) NOT NULL,
+          code CHAR(6) NOT NULL,
+          expires_at BIGINT NOT NULL,
+          attempts INT NOT NULL DEFAULT 0,
+          verified TINYINT(1) NOT NULL DEFAULT 0,
+          reset_token VARCHAR(128) NULL,
+          delivery_channel VARCHAR(32) NULL,
+          updated_at DATETIME(3) NOT NULL,
+          INDEX idx_areavip_recovery_expiry (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
       await migrateFileUsers(fileUsers);
       return true;
     })().catch((error) => {
@@ -231,6 +267,48 @@ export async function updateUserPassword(email: string, password: string): Promi
   if (!db || !(await ensureUserStore())) return null;
   await db.execute('UPDATE areavip_users SET password_hash = ?, updated_at = UTC_TIMESTAMP(3) WHERE email = ?', [hashPassword(password), email.trim().toLowerCase()]);
   return findUserByEmail(email);
+}
+
+function fromRecoveryRow(row: RecoveryCodeRow): RecoveryCodeRecord {
+  return {
+    accountId: row.account_id,
+    email: row.email,
+    code: row.code,
+    expiresAt: Number(row.expires_at),
+    attempts: Number(row.attempts || 0),
+    verified: Boolean(row.verified),
+    ...(row.reset_token ? { resetToken: row.reset_token } : {}),
+    ...(row.delivery_channel ? { deliveryChannel: row.delivery_channel } : {}),
+  };
+}
+
+export async function upsertRecoveryCode(record: RecoveryCodeRecord): Promise<boolean> {
+  const db = getPool();
+  if (!db || !(await ensureUserStore())) return false;
+  await db.execute(
+    `INSERT INTO areavip_recovery_codes
+      (email, account_id, code, expires_at, attempts, verified, reset_token, delivery_channel, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
+     ON DUPLICATE KEY UPDATE
+      account_id = VALUES(account_id), code = VALUES(code), expires_at = VALUES(expires_at),
+      attempts = VALUES(attempts), verified = VALUES(verified), reset_token = VALUES(reset_token),
+      delivery_channel = VALUES(delivery_channel), updated_at = UTC_TIMESTAMP(3)`,
+    [record.email, record.accountId, record.code, record.expiresAt, record.attempts, record.verified ? 1 : 0, record.resetToken || null, record.deliveryChannel || null],
+  );
+  return true;
+}
+
+export async function findRecoveryCode(email: string): Promise<RecoveryCodeRecord | null> {
+  const db = getPool();
+  if (!db || !(await ensureUserStore())) return null;
+  const [rows] = await db.execute<RecoveryCodeRow[]>('SELECT * FROM areavip_recovery_codes WHERE email = ? LIMIT 1', [email.trim().toLowerCase()]);
+  return rows[0] ? fromRecoveryRow(rows[0]) : null;
+}
+
+export async function deleteRecoveryCode(email: string): Promise<void> {
+  const db = getPool();
+  if (!db || !(await ensureUserStore())) return;
+  await db.execute('DELETE FROM areavip_recovery_codes WHERE email = ?', [email.trim().toLowerCase()]);
 }
 
 export function stripPassword(user: StoredUser | null): any {
