@@ -215,33 +215,9 @@ export const googleSignIn = async (
 };
 
 export const formatGoogleAuthError = (err: any): string => {
-  const code = err?.code || '';
-  switch (code) {
-    case 'auth/redirect-started':
-      return 'Redirecionando para a autenticação segura do Google...';
-    case 'auth/popup-blocked':
-      return 'O navegador bloqueou a janela de login do Google. Libere os pop-ups na barra de endereço para este site e tente novamente.';
-    case 'auth/popup-closed-by-user':
-      return 'A janela de login do Google foi fechada antes de concluir a autenticação.';
-    case 'auth/cancelled-popup-request':
-      return 'Já existe uma janela do Google aberta. Conclua o login na janela aberta ou tente novamente.';
-    case 'auth/unauthorized-domain':
-      return `Este domínio (${typeof window !== 'undefined' ? window.location.hostname : ''}) não está autorizado no Firebase Authentication do projeto "${firebaseConfig.projectId}". Adicione-o em Authentication -> Settings -> Authorized domains.`;
-    case 'auth/operation-not-allowed':
-      return 'O login com Google não está habilitado no Firebase Authentication deste projeto.';
-    case 'auth/configuration-not-found':
-      return 'O Firebase Authentication ainda não foi ativado neste projeto. Ative Authentication -> Sign-in method -> Google no Firebase Console.';
-    case 'auth/web-storage-unsupported':
-      return 'Seu navegador bloqueou cookies/armazenamento de terceiros necessários para o login Google. Libere cookies para este site e tente novamente.';
-    case 'auth/account-exists-with-different-credential':
-      return 'Já existe uma conta com este e-mail vinculada a outro método de acesso.';
-    case 'auth/network-request-failed':
-      return 'Falha de conexão com os servidores do Google. Verifique sua internet e tente novamente.';
-    case 'auth/internal-error':
-      return 'Erro interno ao abrir a autenticação do Google. Recarregue a página e tente novamente.';
-    default:
-      return err?.message || 'Não foi possível conectar com sua conta Google.';
-  }
+  // Nunca expor códigos, nome do projeto, domínio autorizado ou instruções
+  // administrativas na tela do cliente.
+  return 'Erro ao conectar. Tente novamente.';
 };
 
 export const getAccessToken = (): string | null => {

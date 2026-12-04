@@ -188,7 +188,7 @@ function consumeLoginAttempt(req: any, identifier: string): boolean {
   const now = Date.now();
   const key = `${getClientAddress(req)}:${identifier.trim().toLowerCase() || 'unknown'}`;
   const recent = (loginAttempts.get(key) || []).filter((timestamp) => now - timestamp < 60_000);
-  if (recent.length >= 5) {
+  if (recent.length >= 10) {
     loginAttempts.set(key, recent);
     return false;
   }
@@ -1749,7 +1749,7 @@ export default defineConfig(() => {
                     res.statusCode = 429;
                     res.setHeader('Retry-After', '60');
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'Muitas tentativas de login. Aguarde 1 minuto e tente novamente.' }));
+                    res.end(JSON.stringify({ error: 'Erro ao conectar. Tente novamente.' }));
                     return;
                   }
 
@@ -1764,7 +1764,7 @@ export default defineConfig(() => {
                   if (!user) {
                     res.statusCode = 401;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'E-mail, telefone ou senha inválidos.' }));
+                    res.end(JSON.stringify({ error: 'Erro ao conectar. Tente novamente.' }));
                     return;
                   }
 
@@ -1772,7 +1772,7 @@ export default defineConfig(() => {
                   if (!validPassword) {
                     res.statusCode = 401;
                     res.setHeader('Content-Type', 'application/json');
-                    res.end(JSON.stringify({ error: 'E-mail, telefone ou senha inválidos.' }));
+                    res.end(JSON.stringify({ error: 'Erro ao conectar. Tente novamente.' }));
                     return;
                   }
 

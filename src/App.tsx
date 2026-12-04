@@ -18,6 +18,8 @@ const getSessionCookieAttributes = () =>
     ? 'SameSite=None; Secure'
     : 'SameSite=Lax';
 
+const MAX_LOGIN_ATTEMPTS = 10;
+
 export default function App() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const finalizedLoginUidRef = useRef<string | null>(null);
@@ -27,6 +29,7 @@ export default function App() {
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [loginPending, setLoginPending] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [loginAttempts, setLoginAttempts] = useState(0);
   const [nameLogin, setNameLogin] = useState('');
   const [emailLogin, setEmailLogin] = useState('');
   const [passwordLogin, setPasswordLogin] = useState('');
@@ -178,6 +181,7 @@ export default function App() {
       if (finalized.ok) {
         try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
         setLoginError('');
+        setLoginAttempts(0);
         setIframeLoaded(false);
         setIsAuthenticated(true);
         if (iframeRef.current?.contentWindow) {
@@ -581,7 +585,7 @@ export default function App() {
         }, '*');
       }
     } catch (error: any) {
-      setLoginError(error?.message || 'Não foi possível conectar com o Google.');
+      setLoginError('Erro ao conectar. Tente novamente.');
     } finally {
       setLoginPending(false);
     }
@@ -610,6 +614,10 @@ export default function App() {
       setLoginError('Preencha seu e-mail ou telefone e sua senha.');
       return;
     }
+    if (loginAttempts >= MAX_LOGIN_ATTEMPTS) {
+      setLoginError('Erro ao conectar. Tente novamente.');
+      return;
+    }
     if (loginMode === 'create' && !nameLogin.trim()) {
       setLoginError('Informe seu nome completo para criar a conta.');
       return;
@@ -628,11 +636,13 @@ export default function App() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.user) {
-        throw new Error(data?.error || 'Não foi possível concluir o acesso.');
+        setLoginAttempts((current) => Math.min(MAX_LOGIN_ATTEMPTS, current + 1));
+        throw new Error('Erro ao conectar. Tente novamente.');
       }
+      setLoginAttempts(0);
       openAppWithUser(data.user);
     } catch (error: any) {
-      setLoginError(error?.message || 'Não foi possível concluir o acesso.');
+      setLoginError('Erro ao conectar. Tente novamente.');
     } finally {
       setLoginPending(false);
     }
@@ -770,6 +780,16 @@ export default function App() {
               {loginError && (
                 <p className="mt-5 rounded-2xl bg-red-950/70 px-4 py-3 text-center text-sm font-semibold leading-relaxed text-red-200">
                   {loginError}
+                  {loginAttempts > 0 && loginAttempts < MAX_LOGIN_ATTEMPTS && (
+                    <span className="mt-1 block text-xs font-medium text-red-200/80">
+                      Tentativas restantes: {MAX_LOGIN_ATTEMPTS - loginAttempts}
+                    </span>
+                  )}
+                  {loginAttempts >= MAX_LOGIN_ATTEMPTS && (
+                    <span className="mt-1 block text-xs font-medium text-red-200/80">
+                      Limite de {MAX_LOGIN_ATTEMPTS} tentativas atingido.
+                    </span>
+                  )}
                 </p>
               )}
             </div>
