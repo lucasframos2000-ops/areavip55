@@ -678,6 +678,7 @@ export default function App() {
     setRecoveryBusy(true);
     try {
       if (recoveryStep === 'email') {
+        const preOpenedWin = window.open('', '_blank', 'width=520,height=680');
         let localAccount: any = null;
         try {
           const saved = localStorage.getItem('areavip_permanent_user_v1')
@@ -699,12 +700,29 @@ export default function App() {
             };
           }
         } catch {}
-        const response = await fetch('/api/auth/send-recovery-code', {
+        let response = await fetch('/api/auth/send-recovery-code', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, localAccount }),
         });
-        const data = await response.json().catch(() => ({}));
+        let data = await response.json().catch(() => ({}));
+        // Se o Resend não aceitar o remetente ou a entrega, tenta o Gmail OAuth
+        // autorizado pelo próprio usuário. A API continua exigindo o código enviado.
+        if (!response.ok) {
+          const gmailFallback = (window as any).__areavipSendRecoveryWithGmail;
+          if (typeof gmailFallback === 'function') {
+            const fallback = await gmailFallback(email, true, preOpenedWin, localAccount).catch(() => ({ ok: false, data: {} }));
+            if (fallback?.ok) {
+              response = { ok: true } as Response;
+              data = fallback.data || {};
+            }
+          }
+        } else if (preOpenedWin && !preOpenedWin.closed) {
+          try { preOpenedWin.close(); } catch {}
+        }
+        if (!response.ok && preOpenedWin && !preOpenedWin.closed) {
+          try { preOpenedWin.close(); } catch {}
+        }
         if (!response.ok) throw new Error(RECOVERY_GENERIC_ERROR);
         setRecoveryStep('code');
         setRecoveryMessage('Código enviado. Confira seu e-mail.');
