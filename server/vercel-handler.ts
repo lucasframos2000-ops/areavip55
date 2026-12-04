@@ -1,4 +1,4 @@
-import { handleApiRequest } from './api-handler';
+import { handleApiRequest } from './api-handler.js';
 
 function adaptParsedBodyRequest(req: any): any {
   if (!req || typeof req.on !== 'function') return req;
