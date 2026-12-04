@@ -15,7 +15,7 @@ import {
   updateUserPassword,
   upsertUser,
   verifyPassword,
-} from './user-store';
+} from './user-store.js';
 
 const dbPath = path.resolve(process.cwd(), 'data/db.json');
 const FIREBASE_WEB_API_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyCVeywnkVodSQAWoyBPVtvkwQftH6VmDYk';
