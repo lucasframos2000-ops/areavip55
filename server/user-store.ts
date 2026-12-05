@@ -231,6 +231,10 @@ export async function findUserByIdentifier(identifier: string): Promise<StoredUs
   const db = getPool();
   if (!db || !(await ensureUserStore())) return null;
   const email = identifier.trim().toLowerCase();
+  if (email.includes('@')) {
+    const [rows] = await db.execute<UserRow[]>('SELECT * FROM areavip_users WHERE email = ? LIMIT 1', [email]);
+    return rows[0] ? fromRow(rows[0]) : null;
+  }
   const digits = normalizePhoneDigits(email);
   const [rows] = await db.execute<UserRow[]>(
     digits.length >= 8

@@ -131,42 +131,48 @@ export default function App() {
         role: resolvedEmail === 'barbeariaareavip01@gmail.com' ? 'OWNER' : 'CLIENT',
       };
 
-      let syncedUser: any = baseUser;
-      const syncController = new AbortController();
-      const syncTimeout = window.setTimeout(() => syncController.abort(), 6000);
-      try {
-        const idToken = await fbUser.getIdToken();
-        const syncRes = await fetch('/api/auth/google-sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...baseUser, idToken }),
-          signal: syncController.signal,
-        });
-        if (syncRes.ok) {
-          const syncData = await syncRes.json().catch(() => null);
-          if (syncData?.user) {
-            syncedUser = {
+      // A autenticação do Firebase já foi concluída. Não bloqueie a entrada
+      // esperando a validação externa e a gravação no banco: essa sincronização
+      // continua em segundo plano para a Área VIP abrir sem a demora da API.
+      void (async () => {
+        const syncController = new AbortController();
+        const syncTimeout = window.setTimeout(() => syncController.abort(), 6000);
+        try {
+          const idToken = await fbUser.getIdToken();
+          const syncRes = await fetch('/api/auth/google-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...baseUser, idToken }),
+            signal: syncController.signal,
+          });
+          if (syncRes.ok) {
+            const syncData = await syncRes.json().catch(() => null);
+            const syncedUser = syncData?.user ? {
               ...baseUser,
               ...syncData.user,
               googleLinked: true,
               googleUid: fbUser.uid,
               avatarUrl: syncData.user.avatarUrl || baseUser.avatarUrl,
-            };
+            } : baseUser;
+            const userStr = JSON.stringify(syncedUser);
+            localStorage.setItem('areavip_permanent_user_v1', userStr);
+            localStorage.setItem('areavip_current_user_v1', userStr);
+            localStorage.setItem('areavip_saved_session_v1', userStr);
+            iframeRef.current?.contentWindow?.postMessage({ type: 'AREAVIP_RESTORE_SESSION', user: syncedUser }, '*');
           }
+        } catch {}
+        finally {
+          window.clearTimeout(syncTimeout);
         }
-      } catch {}
-      finally {
-        window.clearTimeout(syncTimeout);
-      }
+      })();
 
+      const userStr = JSON.stringify(baseUser);
       try {
-        const userStr = JSON.stringify(syncedUser);
         localStorage.setItem('areavip_permanent_user_v1', userStr);
         localStorage.setItem('areavip_current_user_v1', userStr);
         localStorage.setItem('areavip_saved_session_v1', userStr);
       } catch {}
-
-      return { ok: true, user: syncedUser };
+      return { ok: true, user: baseUser };
     };
 
     const runGoogleSignInFlow = async (
