@@ -63,7 +63,7 @@
 }
 /* Login compacto e equilibrado: mesma proporção visual do título “Entrar”. */
 .login-heading {
-  font-size: clamp(1.5rem, 4vw, 2.1rem) !important;
+  font-size: clamp(1.35rem, 3.8vw, 1.85rem) !important;
   letter-spacing: -0.01em !important;
 }
 .login-subtitle { font-size: .9rem !important; }
