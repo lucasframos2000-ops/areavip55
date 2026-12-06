@@ -4,4 +4,62 @@
 .bg-\[\#7C3AED\] { background-color: #7C3AED !important; }
 .border-\[\#7C3AED\] { border-color: #7C3AED !important; }
 .text-\[\#7C3AED\] { color: #7C3AED !important; }
-.text-\[\#A855F7\] { color: #A855F7 !important; }
+.text-\[A855F7\] { color: #A855F7 !important; }
+
+/* Tela de login premium */
+.login-shell {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  background:
+    radial-gradient(circle at 50% -10%, rgba(212, 175, 55, .16), transparent 34%),
+    linear-gradient(145deg, #070b17 0%, #0b0b0b 48%, #050505 100%) !important;
+}
+.login-card {
+  animation: loginCardIn .65s cubic-bezier(.16, 1, .3, 1) both;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .62), 0 0 0 1px rgba(244, 216, 117, .08), 0 0 42px rgba(212, 175, 55, .08) !important;
+  backdrop-filter: blur(16px);
+}
+.login-heading {
+  font-family: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: clamp(1.85rem, 6vw, 2.6rem) !important;
+  letter-spacing: -.035em !important;
+  text-shadow: 0 4px 24px rgba(212, 175, 55, .14);
+}
+.login-subtitle {
+  font-size: 1rem !important;
+  color: #cbd5e1 !important;
+}
+.login-tab {
+  min-height: 3.25rem !important;
+  font-size: .9rem !important;
+  letter-spacing: -.01em;
+}
+.login-input {
+  min-height: 3.35rem !important;
+  font-size: 1rem !important;
+  border-width: 1.5px !important;
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease !important;
+}
+.login-input:focus {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 3px rgba(240, 200, 62, .12), 0 8px 22px rgba(0, 0, 0, .28) !important;
+}
+.login-primary, .login-google {
+  min-height: 3.5rem !important;
+  font-size: 1rem !important;
+  letter-spacing: -.01em;
+  transition: transform .22s ease, box-shadow .22s ease, filter .22s ease !important;
+}
+.login-primary {
+  box-shadow: 0 10px 26px rgba(212, 175, 55, .2);
+}
+.login-primary:hover, .login-google:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(212, 175, 55, .25);
+}
+@keyframes loginCardIn {
+  from { opacity: 0; transform: translateY(22px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-card { animation: none; }
+}

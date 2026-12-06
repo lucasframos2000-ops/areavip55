@@ -807,18 +807,18 @@ export default function App() {
         </>
       )}
       {!isAuthenticated && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#070b17] px-3 py-4 sm:px-6 sm:py-6">
+        <div className="login-shell fixed inset-0 z-50 overflow-y-auto bg-[#070b17] px-3 py-4 sm:px-6 sm:py-6">
           <div className="mx-auto flex min-h-full w-full max-w-[540px] items-center justify-center">
-            <div className="relative w-full rounded-[24px] border border-[#D4AF37]/55 bg-[#151515] px-5 py-6 shadow-2xl shadow-black/60 sm:rounded-[28px] sm:px-8 sm:py-8">
+            <div className="login-card relative w-full rounded-[24px] border border-[#D4AF37]/55 bg-[#151515] px-5 py-6 shadow-2xl shadow-black/60 sm:rounded-[28px] sm:px-8 sm:py-8">
               <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#D4AF37] bg-black shadow-[0_0_22px_rgba(212,175,55,0.3)] sm:h-24 sm:w-24">
                 <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
               </div>
-              <h1 className="mt-5 text-center text-[clamp(1.5rem,4vw,2.1rem)] font-black uppercase leading-tight tracking-tight text-white sm:mt-6">Entre na sua conta</h1>
-              <p className="mx-auto mt-2 max-w-md text-center text-sm font-medium leading-relaxed text-slate-300 sm:mt-3 sm:text-base">Entre com seu e-mail ou telefone e senha</p>
+              <h1 className="login-heading mt-5 text-center text-[clamp(1.5rem,4vw,2.1rem)] font-black uppercase leading-tight tracking-tight text-white sm:mt-6">Entre na sua conta</h1>
+              <p className="login-subtitle mx-auto mt-2 max-w-md text-center text-sm font-medium leading-relaxed text-slate-300 sm:mt-3 sm:text-base">Entre com seu e-mail ou telefone e senha</p>
 
               <div className="mt-5 grid grid-cols-2 rounded-xl border border-[#D4AF37]/40 bg-black p-1 text-xs font-bold sm:mt-6 sm:rounded-2xl sm:text-sm">
-                <button type="button" onClick={() => { setLoginMode('enter'); setLoginError(''); }} className={`flex min-h-11 items-center justify-center rounded-lg px-2 py-2 text-center leading-tight transition sm:rounded-xl sm:px-3 ${loginMode === 'enter' ? 'bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20' : 'text-slate-400 hover:text-white'}`}>Já tenho conta (Entrar)</button>
-                <button type="button" onClick={() => { setLoginMode('create'); setLoginError(''); }} className={`flex min-h-11 items-center justify-center px-2 py-2 text-center leading-tight transition sm:px-3 ${loginMode === 'create' ? 'rounded-lg bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20 sm:rounded-xl' : 'text-slate-400 hover:text-white'}`}>Criar Nova Conta</button>
+                <button type="button" onClick={() => { setLoginMode('enter'); setLoginError(''); }} className={`login-tab flex min-h-11 items-center justify-center rounded-lg px-2 py-2 text-center leading-tight transition sm:rounded-xl sm:px-3 ${loginMode === 'enter' ? 'bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20' : 'text-slate-400 hover:text-white'}`}>Já tenho conta (Entrar)</button>
+                <button type="button" onClick={() => { setLoginMode('create'); setLoginError(''); }} className={`login-tab flex min-h-11 items-center justify-center px-2 py-2 text-center leading-tight transition sm:px-3 ${loginMode === 'create' ? 'rounded-lg bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20 sm:rounded-xl' : 'text-slate-400 hover:text-white'}`}>Criar Nova Conta</button>
               </div>
 
               <div className="mt-5 space-y-4 sm:mt-6 sm:space-y-5">
@@ -827,21 +827,21 @@ export default function App() {
                     <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
                       <UserRound className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> Nome Completo
                     </span>
-                    <input type="text" value={nameLogin ?? ''} onChange={(event) => setNameLogin(event.target.value)} autoComplete="name" placeholder="Seu nome completo" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
+                    <input type="text" value={nameLogin ?? ''} onChange={(event) => setNameLogin(event.target.value)} autoComplete="name" placeholder="Seu nome completo" className="login-input h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
                   </label>
                 )}
                 <label className="block">
                   <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
                     <UserRound className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> {loginMode === 'create' ? 'E-mail' : 'E-mail ou Telefone'}
                   </span>
-                  <input type={loginMode === 'create' ? 'email' : 'text'} value={emailLogin ?? ''} onChange={(event) => setEmailLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'email' : 'username'} placeholder={loginMode === 'create' ? 'seu@email.com' : 'seu@email.com ou (27) 99999-9999'} className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
+                  <input type={loginMode === 'create' ? 'email' : 'text'} value={emailLogin ?? ''} onChange={(event) => setEmailLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'email' : 'username'} placeholder={loginMode === 'create' ? 'seu@email.com' : 'seu@email.com ou (27) 99999-9999'} className="login-input h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
                 </label>
                 {loginMode === 'create' && (
                   <label className="block">
                     <span className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
                       <UserRound className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> Telefone
                     </span>
-                    <input type="tel" value={phoneLogin ?? ''} onChange={(event) => setPhoneLogin(event.target.value)} autoComplete="tel" placeholder="(27) 99999-9999" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
+                    <input type="tel" value={phoneLogin ?? ''} onChange={(event) => setPhoneLogin(event.target.value)} autoComplete="tel" placeholder="(27) 99999-9999" className="login-input h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
                   </label>
                 )}
                 <label className="block">
@@ -849,11 +849,11 @@ export default function App() {
                     <span className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> Senha</span>
                     <span className="flex items-center gap-1 text-xs text-[#F0C83E] sm:gap-2 sm:text-sm"><button type="button" onClick={() => setShowPassword((visible) => !visible)} className="flex items-center gap-1 hover:text-white"><Eye className="h-4 w-4 sm:h-5 sm:w-5" /> {showPassword ? 'Ocultar' : 'Exibir'}</button><button type="button" onClick={handleForgotPassword} className="ml-1 font-normal hover:text-white sm:ml-2">Esqueceu?</button></span>
                   </span>
-                  <input type={showPassword ? 'text' : 'password'} value={passwordLogin ?? ''} onChange={(event) => setPasswordLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'new-password' : 'current-password'} placeholder="Sua senha" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
+                  <input type={showPassword ? 'text' : 'password'} value={passwordLogin ?? ''} onChange={(event) => setPasswordLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'new-password' : 'current-password'} placeholder="Sua senha" className="login-input h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
                 </label>
               </div>
 
-              <button type="button" onClick={handleEmailLogin} disabled={loginPending} className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-base font-black text-white opacity-95 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60 sm:mt-6 sm:h-14 sm:gap-3 sm:rounded-2xl sm:text-lg">
+              <button type="button" onClick={handleEmailLogin} disabled={loginPending} className="login-primary mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-base font-black text-white opacity-95 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60 sm:mt-6 sm:h-14 sm:gap-3 sm:rounded-2xl sm:text-lg">
                 {loginMode === 'create' ? 'Criar Conta' : 'Entrar na Conta'} <ArrowRight className="h-5 w-5 sm:h-6 sm:w-6" />
               </button>
 
@@ -863,7 +863,7 @@ export default function App() {
                 <span className="h-px flex-1 bg-slate-600" />
               </div>
 
-              <button type="button" onClick={handleGoogleLogin} disabled={loginPending} className="flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 text-sm font-bold text-[#202124] shadow-lg transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 sm:h-14 sm:gap-4 sm:rounded-2xl sm:px-5 sm:text-base">
+              <button type="button" onClick={handleGoogleLogin} disabled={loginPending} className="login-google flex h-12 w-full items-center justify-center gap-3 rounded-xl bg-white px-4 text-sm font-bold text-[#202124] shadow-lg transition hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60 sm:h-14 sm:gap-4 sm:rounded-2xl sm:px-5 sm:text-base">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white p-1 shadow-sm sm:h-9 sm:w-9">
                   <img src="/google-g-logo.svg" alt="Google" className="block h-full w-full object-contain" />
                 </span>
