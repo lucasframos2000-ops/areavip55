@@ -142,7 +142,40 @@
         removeAiUi();
       })();
     </script>
-    <script type="module" crossorigin src="/mirror/assets/index-areavip-v41.js?v=20261206_v41"></script>
+
+    <style>
+      /* Localização: tipografia mais limpa e legível, especialmente em letras como “E”. */
+      .location-readable,
+      .location-readable * {
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+        letter-spacing: 0.005em !important;
+      }
+      .location-readable h1,
+      .location-readable h2,
+      .location-readable h3,
+      .location-readable h4,
+      .location-readable h5,
+      .location-readable h6 {
+        font-weight: 700 !important;
+        letter-spacing: 0 !important;
+      }
+    </style>
+
+    <script>
+      (function () {
+        function markLocationSection() {
+          document.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (heading) {
+            if ((heading.textContent || '').trim() !== 'Localização & Horários') return;
+            var root = heading.closest('section') || heading.parentElement;
+            if (root) root.classList.add('location-readable');
+          });
+        }
+        new MutationObserver(markLocationSection).observe(document.documentElement, { childList: true, subtree: true });
+        document.addEventListener('DOMContentLoaded', markLocationSection);
+        markLocationSection();
+      })();
+    </script>
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v42.js?v=20261206_v42"></script>
     <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
     <link rel="manifest" href="/mirror/manifest.webmanifest">
     <style>
