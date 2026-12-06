@@ -115,7 +115,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/mirror/assets/index-areavip-v36.js?v=20261206_v39"></script>
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v36.js?v=20261206_v40"></script>
     <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
     <link rel="manifest" href="/mirror/manifest.webmanifest">
     <style>
@@ -615,6 +615,78 @@
       }
       .bg-gradient-to-r.from-\[\#D4AF37\] {
         box-shadow: 0 8px 22px rgba(212, 175, 55, 0.18) !important;
+      }
+
+
+      /* Tipografia reforçada e microinterações — atualização visual 20261206_v40 */
+      .text-xs, [class~="text-xs"] {
+        font-size: 0.875rem !important;
+        line-height: 1.45 !important;
+      }
+      .text-sm, [class~="text-sm"] {
+        font-size: 1rem !important;
+        line-height: 1.5 !important;
+      }
+      .text-base, [class~="text-base"] {
+        font-size: 1.125rem !important;
+        line-height: 1.5 !important;
+      }
+      [class*="text-[9px]"], [class*="text-[10px]"], [class*="text-[11px]"] {
+        font-size: 0.8125rem !important;
+        line-height: 1.4 !important;
+      }
+      h1 { font-size: clamp(1.85rem, 5vw, 2.65rem) !important; }
+      h2 { font-size: clamp(1.35rem, 4vw, 1.85rem) !important; }
+      h3 { font-size: clamp(1.05rem, 3vw, 1.3rem) !important; }
+
+      @keyframes vipFadeUp {
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes vipSoftGlow {
+        0%, 100% { box-shadow: 0 8px 24px rgba(212,175,55,.08); }
+        50% { box-shadow: 0 10px 30px rgba(212,175,55,.22); }
+      }
+      @keyframes vipShimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+      main > div {
+        animation: vipFadeUp .55s cubic-bezier(.16,1,.3,1) both;
+      }
+      main h1, main h2, main h3 {
+        animation: vipFadeUp .5s ease-out both;
+      }
+      main [class*="rounded-2xl"], main [class*="rounded-3xl"] {
+        transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease, border-color .28s ease;
+      }
+      main [class*="rounded-2xl"]:hover, main [class*="rounded-3xl"]:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px rgba(0,0,0,.28), 0 0 0 1px rgba(212,175,55,.12);
+      }
+      button:not(:disabled) {
+        transition: transform .2s cubic-bezier(.2,.8,.2,1), filter .2s ease, box-shadow .2s ease !important;
+      }
+      button:not(:disabled):hover {
+        transform: translateY(-2px);
+        filter: brightness(1.08);
+      }
+      button:not(:disabled):active {
+        transform: translateY(1px) scale(.97) !important;
+      }
+      nav button:not(:disabled):hover {
+        transform: translateY(-4px) !important;
+      }
+      .bg-gradient-to-r.from-\[\#D4AF37\], .bg-\[\#D4AF37\] {
+        background-size: 200% 100% !important;
+        animation: vipShimmer 4s ease-in-out infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: .01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: .01ms !important;
+        }
       }
 
     </style>
