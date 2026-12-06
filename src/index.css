@@ -19,9 +19,10 @@
   backdrop-filter: blur(16px);
 }
 .login-heading {
-  font-family: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: clamp(1.85rem, 6vw, 2.6rem) !important;
-  letter-spacing: -.035em !important;
+  font-weight: 700 !important;
+  letter-spacing: -.018em !important;
   text-shadow: 0 4px 24px rgba(212, 175, 55, .14);
 }
 .login-subtitle {
