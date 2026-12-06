@@ -115,7 +115,34 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/mirror/assets/index-areavip-v40.js?v=20261206_v40"></script>
+    <script>
+      // Remove o assistente de IA da interface, preservando o restante do aplicativo.
+      (function () {
+        function removeAiUi() {
+          var selectors = [
+            'button[title*="Assistente IA"]',
+            'button[aria-label*="Assistente IA"]',
+            '[data-ai-assistant]'
+          ];
+          selectors.forEach(function (selector) {
+            document.querySelectorAll(selector).forEach(function (node) { node.remove(); });
+          });
+          document.querySelectorAll('button, h2, h3, h4, p, span').forEach(function (node) {
+            var text = (node.textContent || '').trim();
+            if (!text || !/^(Assistente IA|Assistente Virtual Área VIP|ASSISTENTE IA 24H)$/.test(text)) return;
+            var card = node.closest('[class*="rounded-3xl"], [class*="rounded-2xl"], [class*="fixed"]');
+            (card || node).remove();
+          });
+          document.querySelectorAll('[class*="fixed"]').forEach(function (node) {
+            if (/Sou o Assistente Inteligente|Área VIP digitando|Tire dúvidas e agende/i.test(node.textContent || '')) node.remove();
+          });
+        }
+        new MutationObserver(removeAiUi).observe(document.documentElement, { childList: true, subtree: true });
+        document.addEventListener('DOMContentLoaded', removeAiUi);
+        removeAiUi();
+      })();
+    </script>
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v41.js?v=20261206_v41"></script>
     <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
     <link rel="manifest" href="/mirror/manifest.webmanifest">
     <style>
