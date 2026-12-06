@@ -215,7 +215,39 @@
         text-transform: none !important;
       }
     </style>
-    <script type="module" crossorigin src="/mirror/assets/index-areavip-v44.js?v=20261206_v44"></script>
+
+    <style>
+      /* Banner inicial restaurado com a imagem original da Área VIP. */
+      main > div > section:first-child {
+        min-height: 310px !important;
+        border-radius: 1.5rem !important;
+        overflow: hidden !important;
+        position: relative !important;
+      }
+      main > div > section:first-child img {
+        display: block !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 310px !important;
+        object-fit: cover !important;
+        object-position: center center !important;
+        opacity: 1 !important;
+        filter: brightness(.9) !important;
+      }
+      main > div > section:first-child > div:first-child {
+        display: block !important;
+        opacity: 1 !important;
+      }
+      @media (max-width: 640px) {
+        main > div > section:first-child {
+          min-height: 300px !important;
+        }
+        main > div > section:first-child img {
+          min-height: 300px !important;
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v45.js?v=20261206_v45"></script>
     <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
     <link rel="manifest" href="/mirror/manifest.webmanifest">
     <style>
