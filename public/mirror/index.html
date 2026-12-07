@@ -130,8 +130,15 @@
           document.querySelectorAll('button, h2, h3, h4, p, span').forEach(function (node) {
             var text = (node.textContent || '').trim();
             if (!text || !/^(Assistente IA|Assistente Virtual Área VIP|ASSISTENTE IA 24H)$/.test(text)) return;
-            var card = node.closest('[class*="rounded-3xl"], [class*="rounded-2xl"], [class*="fixed"]');
-            (card || node).remove();
+            // O botão de IA fica dentro do banner; remova só o botão para preservar o banner.
+            if (text === 'ASSISTENTE IA 24H') {
+              node.remove();
+              return;
+            }
+            if (text === 'Assistente Virtual Área VIP') {
+              var card = node.closest('[class*="rounded-2xl"], [class*="fixed"]');
+              (card || node).remove();
+            }
           });
           document.querySelectorAll('[class*="fixed"]').forEach(function (node) {
             if (/Sou o Assistente Inteligente|Área VIP digitando|Tire dúvidas e agende/i.test(node.textContent || '')) node.remove();
@@ -247,7 +254,7 @@
         }
       }
     </style>
-    <script type="module" crossorigin src="/mirror/assets/index-areavip-v45.js?v=20261206_v45"></script>
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v46.js?v=20261206_v46"></script>
     <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
     <link rel="manifest" href="/mirror/manifest.webmanifest">
     <style>
