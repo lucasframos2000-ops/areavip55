@@ -784,7 +784,7 @@ export default function App() {
   };
 
   const iframeParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-  iframeParams.set('v', '20261208_v51');
+  iframeParams.set('v', '20261208_v54');
   const iframeSrc = `/mirror/index.html?${iframeParams.toString()}`;
 
   return (
