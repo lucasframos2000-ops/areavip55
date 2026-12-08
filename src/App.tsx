@@ -568,6 +568,7 @@ export default function App() {
     sendRestoreSession();
     setTimeout(sendRestoreSession, 300);
     setTimeout(sendRestoreSession, 1000);
+    setTimeout(sendRestoreSession, 2500);
   };
   const handleGoogleLogin = async () => {
     if (loginPending) return;
@@ -608,10 +609,12 @@ export default function App() {
     setLoginError('');
     setIframeLoaded(false);
     setIsAuthenticated(true);
-    const restore = () => iframeRef.current?.contentWindow?.postMessage({ type: 'AREAVIP_RESTORE_SESSION', user }, '*');
+    const normalizedUser = { ...user, role: String(user?.role || 'CLIENT').toUpperCase() };
+    const restore = () => iframeRef.current?.contentWindow?.postMessage({ type: 'AREAVIP_RESTORE_SESSION', user: normalizedUser }, '*');
     restore();
     window.setTimeout(restore, 300);
     window.setTimeout(restore, 1000);
+    window.setTimeout(restore, 2500);
   };
 
   const handleEmailLogin = async () => {
@@ -781,7 +784,7 @@ export default function App() {
   };
 
   const iframeParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-  iframeParams.set('v', '20261206_v47');
+  iframeParams.set('v', '20261208_v51');
   const iframeSrc = `/mirror/index.html?${iframeParams.toString()}`;
 
   return (
