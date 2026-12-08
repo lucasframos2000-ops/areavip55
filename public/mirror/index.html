@@ -254,7 +254,149 @@
         }
       }
     </style>
-    <script type="module" crossorigin src="/mirror/assets/index-areavip-v46.js?v=20261206_v46"></script>
+
+    <style>
+      /* Redesign Área VIP: visual mais limpo, calmo e consistente em todas as telas. */
+      :root {
+        --vip-bg: #090a0c;
+        --vip-surface: #111316;
+        --vip-surface-soft: #17191d;
+        --vip-border: rgba(255,255,255,.09);
+        --vip-gold-soft: rgba(212,175,55,.16);
+        --vip-text-muted: #aeb4bf;
+      }
+      html, body {
+        background: var(--vip-bg) !important;
+        color: #f7f7f8 !important;
+      }
+      body {
+        letter-spacing: 0 !important;
+      }
+      main {
+        background: var(--vip-bg) !important;
+      }
+      main > div {
+        gap: 1.15rem !important;
+      }
+      main section,
+      main [class*="rounded-2xl"],
+      main [class*="rounded-3xl"] {
+        border-color: var(--vip-border) !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,.16) !important;
+      }
+      main section:not(:first-child) {
+        background: linear-gradient(180deg, rgba(22,24,28,.92), rgba(15,17,20,.92)) !important;
+      }
+      main section:first-child {
+        border-color: rgba(212,175,55,.28) !important;
+        box-shadow: 0 18px 38px rgba(0,0,0,.28), 0 0 0 1px rgba(212,175,55,.06) !important;
+      }
+      main section:first-child h1 {
+        font-size: clamp(1.45rem, 4vw, 2rem) !important;
+        letter-spacing: -.018em !important;
+      }
+      main section:first-child p {
+        color: #d7dbe2 !important;
+      }
+      main section:first-child button {
+        min-height: 2.75rem !important;
+        border-radius: .85rem !important;
+        font-weight: 650 !important;
+      }
+      /* Cartões de serviços, promoções, profissionais e avaliações. */
+      main [class*="rounded-2xl"], main [class*="rounded-3xl"] {
+        border-radius: 1rem !important;
+      }
+      main [class*="rounded-2xl"]:hover, main [class*="rounded-3xl"]:hover {
+        transform: translateY(-1px) !important;
+        box-shadow: 0 12px 26px rgba(0,0,0,.22) !important;
+      }
+      main img {
+        border-radius: .85rem;
+      }
+      /* Botões: dourado reservado para ações principais. */
+      button {
+        border-radius: .8rem !important;
+        font-weight: 600 !important;
+        letter-spacing: 0 !important;
+      }
+      button.bg-\[\#D4AF37\],
+      button.bg-gradient-to-r.from-\[\#D4AF37\],
+      button[class*="from-\[\#F0C83E"] {
+        box-shadow: 0 7px 16px rgba(212,175,55,.16) !important;
+        filter: none !important;
+      }
+      button:not(:disabled):hover {
+        filter: brightness(1.04) !important;
+        transform: translateY(-1px) !important;
+      }
+      button:not(:disabled):active {
+        transform: translateY(0) scale(.985) !important;
+      }
+      /* Campos e filtros com a mesma linguagem visual. */
+      input, textarea, select {
+        background: #0d0f12 !important;
+        border-color: rgba(255,255,255,.13) !important;
+        border-radius: .75rem !important;
+        color: #f7f7f8 !important;
+      }
+      input:focus, textarea:focus, select:focus {
+        border-color: rgba(212,175,55,.72) !important;
+        box-shadow: 0 0 0 3px rgba(212,175,55,.11) !important;
+        outline: none !important;
+      }
+      label { color: #c9ced7 !important; letter-spacing: 0 !important; }
+      /* Cabeçalho e navegação com menos ruído. */
+      header {
+        background: rgba(9,10,12,.94) !important;
+        border-bottom-color: rgba(255,255,255,.08) !important;
+        backdrop-filter: blur(18px) !important;
+      }
+      nav {
+        background: rgba(12,13,16,.96) !important;
+        border-top-color: rgba(255,255,255,.09) !important;
+        backdrop-filter: blur(18px) !important;
+      }
+      nav button {
+        min-height: 58px !important;
+        font-size: .72rem !important;
+        font-weight: 600 !important;
+      }
+      nav button svg { width: 1.2rem !important; height: 1.2rem !important; }
+      /* Agendamento: sequência visual simples e fácil de acompanhar. */
+      main [class*="sticky"] {
+        background: rgba(17,19,22,.96) !important;
+        border-color: var(--vip-border) !important;
+      }
+      main [class*="divide-y"] > * {
+        border-color: rgba(255,255,255,.08) !important;
+      }
+      /* Perfil, Clube VIP e administração com superfícies mais organizadas. */
+      main [class*="bg-\[\#141414\]"] {
+        background: var(--vip-surface) !important;
+      }
+      main [class*="bg-\[\#050505\]"] {
+        background: var(--vip-bg) !important;
+      }
+      main .text-gray-400, main .text-slate-400 { color: var(--vip-text-muted) !important; }
+      main .text-gray-300, main .text-slate-300 { color: #c7ccd5 !important; }
+      /* Modais administrativos e de pagamento. */
+      [class*="fixed inset-0"] > [class*="rounded"] {
+        border: 1px solid rgba(255,255,255,.1) !important;
+        box-shadow: 0 24px 70px rgba(0,0,0,.48) !important;
+      }
+      @media (max-width: 640px) {
+        main { padding-left: .85rem !important; padding-right: .85rem !important; }
+        main > div { gap: .9rem !important; }
+        main section:first-child { min-height: 300px !important; }
+        nav button { min-height: 54px !important; font-size: .68rem !important; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        main [class*="rounded-2xl"]:hover, main [class*="rounded-3xl"]:hover,
+        button:not(:disabled):hover { transform: none !important; }
+      }
+    </style>
+    <script type="module" crossorigin src="/mirror/assets/index-areavip-v47.js?v=20261206_v47"></script>
     <link rel="stylesheet" crossorigin href="/mirror/assets/index-3swumSYW.css">
     <link rel="manifest" href="/mirror/manifest.webmanifest">
     <style>
