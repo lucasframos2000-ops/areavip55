@@ -586,14 +586,13 @@ export default function App() {
       localStorage.setItem('areavip_saved_session_v1', userStr);
     } catch {}
     setLoginError('');
-    setIframeLoaded(false);
-    setIsAuthenticated(true);
-    const normalizedUser = { ...user, role: String(user?.role || 'CLIENT').toUpperCase() };
-    const restore = () => iframeRef.current?.contentWindow?.postMessage({ type: 'AREAVIP_RESTORE_SESSION', user: normalizedUser }, '*');
-    restore();
-    window.setTimeout(restore, 300);
-    window.setTimeout(restore, 1000);
-    window.setTimeout(restore, 2500);
+    // A tela inicial e o app legado eram separados por um iframe. Em alguns
+    // navegadores o login concluía, mas a mensagem de restauração chegava
+    // antes do listener do iframe. Como a sessão já está no localStorage do
+    // mesmo domínio, abrir diretamente o shell autenticado elimina essa
+    // corrida e mantém o login obrigatório antes do app.
+    const target = `/mirror/index.html?v=20261208_v56&auth=1`;
+    window.location.replace(target);
   };
 
   const handleEmailLogin = async () => {
