@@ -816,7 +816,7 @@ export default function App() {
               <div className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#D4AF37] bg-black shadow-[0_0_22px_rgba(212,175,55,0.3)] sm:h-24 sm:w-24">
                 <img src="/logo-app.png" alt="Logo Área VIP Barbearia" className="h-full w-full object-cover" />
               </div>
-              <h1 className="login-heading mt-5 text-center text-[clamp(1.5rem,4vw,2.1rem)] font-black uppercase leading-tight tracking-tight text-white sm:mt-6">Entre</h1>
+              <h1 className="login-heading mt-5 text-center text-[clamp(1.5rem,4vw,2.1rem)] font-black uppercase leading-tight tracking-tight text-white sm:mt-6">Área VIP</h1>
               <p className="login-subtitle mx-auto mt-2 max-w-md text-center text-sm font-medium leading-relaxed text-slate-300 sm:mt-3 sm:text-base">Entre com seu e-mail ou telefone e senha</p>
 
               <div className="mt-5 grid grid-cols-2 rounded-xl border border-[#D4AF37]/40 bg-black p-1 text-xs font-bold sm:mt-6 sm:rounded-2xl sm:text-sm">
