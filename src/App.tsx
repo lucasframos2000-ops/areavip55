@@ -195,30 +195,9 @@ export default function App() {
         try { sessionStorage.removeItem('areavip_google_login_intent_v1'); localStorage.removeItem('areavip_google_login_intent_v1'); } catch {}
         setLoginError('');
         setLoginAttempts(0);
-        setIframeLoaded(false);
-        setIsAuthenticated(true);
-        if (iframeRef.current?.contentWindow) {
-          iframeRef.current.contentWindow.postMessage({
-            type: 'AREAVIP_RESTORE_SESSION',
-            user: finalized.user,
-          }, '*');
-          iframeRef.current.contentWindow.postMessage({
-            type: 'GOOGLE_SIGN_IN_SUCCESS',
-            user: finalized.user,
-          }, '*');
-          window.setTimeout(() => {
-            iframeRef.current?.contentWindow?.postMessage({
-              type: 'AREAVIP_RESTORE_SESSION',
-              user: finalized.user,
-            }, '*');
-          }, 300);
-          window.setTimeout(() => {
-            iframeRef.current?.contentWindow?.postMessage({
-              type: 'AREAVIP_RESTORE_SESSION',
-              user: finalized.user,
-            }, '*');
-          }, 1000);
-        }
+        // O retorno do popup e o observador do Firebase usam exatamente a
+        // mesma transição, evitando corrida entre duas montagens do iframe.
+        openAppWithUser(finalized.user);
       } else {
         finalizedLoginUidRef.current = null;
         setLoginError(finalized.error);
@@ -796,6 +775,12 @@ export default function App() {
             src={iframeSrc}
             title="Área VIP | Barbearia & Agendamentos"
             onLoad={handleIframeLoad}
+            onError={() => {
+              window.setTimeout(() => {
+                setIframeLoaded(true);
+                sendRestoreSession();
+              }, 1200);
+            }}
             className="w-full h-full border-none block m-0 p-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; geolocation; camera; microphone"
           />
