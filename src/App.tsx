@@ -839,7 +839,6 @@ export default function App() {
                         type="button"
                         aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                         aria-pressed={showPassword}
-                        onMouseDown={(event) => event.preventDefault()}
                         onClick={(event) => {
                           event.preventDefault();
                           event.stopPropagation();
