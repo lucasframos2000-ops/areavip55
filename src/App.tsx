@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Eye, LockKeyhole, UserRound } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import {
   validateFirestoreConnection,
   auth,
@@ -834,7 +834,24 @@ export default function App() {
                 <label className="block">
                   <span className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-slate-200 sm:mb-2 sm:text-base">
                     <span className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-slate-400 sm:h-5 sm:w-5" /> Senha</span>
-                    <span className="flex items-center gap-1 text-xs text-[#F0C83E] sm:gap-2 sm:text-sm"><button type="button" onClick={() => setShowPassword((visible) => !visible)} className="flex items-center gap-1 hover:text-white"><Eye className="h-4 w-4 sm:h-5 sm:w-5" /> {showPassword ? 'Ocultar' : 'Exibir'}</button><button type="button" onClick={handleForgotPassword} className="ml-1 font-normal hover:text-white sm:ml-2">Esqueceu?</button></span>
+                    <span className="flex items-center gap-1 text-xs text-[#F0C83E] sm:gap-2 sm:text-sm">
+                      <button
+                        type="button"
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                        aria-pressed={showPassword}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          setShowPassword((visible) => !visible);
+                        }}
+                        className="flex min-h-8 items-center gap-1 rounded-md px-1.5 hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#F0C83E]"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4 sm:h-5 sm:w-5" /> : <Eye className="h-4 w-4 sm:h-5 sm:w-5" />}
+                        {showPassword ? 'Ocultar' : 'Exibir'}
+                      </button>
+                      <button type="button" onClick={handleForgotPassword} className="ml-1 font-normal hover:text-white sm:ml-2">Esqueceu?</button>
+                    </span>
                   </span>
                   <input type={showPassword ? 'text' : 'password'} value={passwordLogin ?? ''} onChange={(event) => setPasswordLogin(event.target.value)} autoComplete={loginMode === 'create' ? 'new-password' : 'current-password'} placeholder="Sua senha" className="login-input h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-sm text-white outline-none placeholder:text-slate-500 focus:border-[#F0C83E] sm:rounded-2xl sm:px-5 sm:text-base" />
                 </label>
