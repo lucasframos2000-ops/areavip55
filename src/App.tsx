@@ -908,8 +908,8 @@ export default function App() {
                         }}
                         onComplete={() => setRecoveryMessage('Código preenchido. Clique em Validar código.')}
                         autoFocus
-                        accentColor="#F0C83E"
-                        inkColor="#F0C83E"
+                        accentColor="#ebbc2b"
+                        inkColor="#ffffff"
                         slotColor="#090909"
                         digitColor="#111111"
                         dangerColor="#ef4444"
