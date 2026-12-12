@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import CodeSlots from './components/CodeSlots';
+import RubberSegment from './components/RubberSegment';
 import {
   validateFirestoreConnection,
   auth,
@@ -804,9 +805,33 @@ export default function App() {
               <h1 className="login-heading mt-5 text-center text-[clamp(1.5rem,4vw,2.1rem)] font-black uppercase leading-tight tracking-tight text-white sm:mt-6">Área VIP</h1>
               <p className="login-subtitle mx-auto mt-2 max-w-md text-center text-sm font-medium leading-relaxed text-slate-300 sm:mt-3 sm:text-base">Entre com seu e-mail ou telefone e senha</p>
 
-              <div className="mt-5 grid grid-cols-2 rounded-xl border border-[#D4AF37]/40 bg-black p-1 text-xs font-bold sm:mt-6 sm:rounded-2xl sm:text-sm">
-                <button type="button" onClick={() => { setLoginMode('enter'); setLoginError(''); }} className={`login-tab flex min-h-11 items-center justify-center rounded-lg px-2 py-2 text-center leading-tight transition sm:rounded-xl sm:px-3 ${loginMode === 'enter' ? 'bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20' : 'text-slate-400 hover:text-white'}`}>Já tenho conta (Entrar)</button>
-                <button type="button" onClick={() => { setLoginMode('create'); setLoginError(''); }} className={`login-tab flex min-h-11 items-center justify-center px-2 py-2 text-center leading-tight transition sm:px-3 ${loginMode === 'create' ? 'rounded-lg bg-gradient-to-r from-[#F0C83E] to-[#D4AF37] text-white shadow-lg shadow-amber-900/20 sm:rounded-xl' : 'text-slate-400 hover:text-white'}`}>Criar Nova Conta</button>
+              <div className="mt-5 sm:mt-6">
+                <RubberSegment
+                  items={[
+                    { value: 'enter', label: 'Entrar' },
+                    { value: 'create', label: 'Criar conta' },
+                  ]}
+                  value={loginMode}
+                  onChange={(nextValue) => {
+                    setLoginMode(nextValue as 'enter' | 'create');
+                    setLoginError('');
+                  }}
+                  trackColor="#090909"
+                  thumbColor="#D4AF37"
+                  textColor="#F8FAFC"
+                  activeTextColor="#111111"
+                  size="md"
+                  radius={14}
+                  inset={3}
+                  equalSlots
+                  stretch={100}
+                  squash={3}
+                  speed={1}
+                  glide={75}
+                  draggable
+                  aria-label="Modo de autenticação"
+                  className="rubber-segment--full"
+                />
               </div>
 
               <div className="mt-5 space-y-4 sm:mt-6 sm:space-y-5">
