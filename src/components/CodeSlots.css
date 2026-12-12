@@ -1,0 +1,126 @@
+.code-slots {
+  position: relative;
+  display: inline-block;
+  --cs-size: 44px;
+  --cs-height: 52px;
+  --cs-gap: 8px;
+  --cs-radius: 12px;
+}
+
+.code-slots__row {
+  position: relative;
+  display: inline-flex;
+  gap: var(--cs-gap);
+  min-height: var(--cs-height);
+  cursor: text;
+  touch-action: manipulation;
+}
+
+.code-slots__input {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  opacity: 0;
+  cursor: text;
+}
+
+.code-slots__slot {
+  position: relative;
+  z-index: 1;
+  width: var(--cs-size);
+  height: var(--cs-height);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cs-ink) 24%, transparent);
+  border-radius: var(--cs-radius);
+  background: var(--cs-slot);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.code-slots__slot[data-active] {
+  border-color: var(--cs-ink);
+  background: color-mix(in srgb, var(--cs-slot) 80%, var(--cs-ink));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cs-ink) 20%, transparent);
+  transform: translateY(-1px);
+}
+
+.code-slots__row[data-status='error'] .code-slots__slot {
+  border-color: color-mix(in srgb, var(--cs-danger) 80%, transparent);
+}
+
+.code-slots__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cs-accent);
+  transform-origin: center;
+}
+
+.code-slots__digit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: var(--cs-digit);
+  font-size: calc(var(--cs-size) * .5);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-slots__caret {
+  position: absolute;
+  z-index: 3;
+  top: 25%;
+  width: 2px;
+  height: 50%;
+  border-radius: 999px;
+  background: var(--cs-ink);
+  animation: code-slots-blink 1s linear infinite;
+  pointer-events: none;
+}
+
+.code-slots__wash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border-radius: var(--cs-radius);
+  background: var(--cs-accent);
+  color: var(--cs-digit);
+  pointer-events: none;
+}
+
+.code-slots__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes code-slots-blink {
+  0%, 49.9% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@media (max-width: 420px) {
+  .code-slots { --cs-size: 40px; --cs-gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-slots__caret { animation: none; }
+  .code-slots__slot { transition: none; }
+}

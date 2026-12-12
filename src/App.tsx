@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
+import CodeSlots from './components/CodeSlots';
 import {
   validateFirestoreConnection,
   auth,
@@ -896,22 +897,27 @@ export default function App() {
                 <p className="mt-2 text-sm text-slate-300">{recoveryStep === 'email' ? 'Enviaremos um código de 6 dígitos para o seu e-mail.' : recoveryStep === 'code' ? 'Digite o código recebido no e-mail.' : 'Defina uma nova senha para sua conta.'}</p>
                 <div className="mt-5 space-y-3">
                   {recoveryStep === 'code' && (
-                    <div className="flex justify-center gap-2" aria-label="Código de 6 dígitos">
-                      {Array.from({ length: 6 }, (_, index) => (
-                        <input
-                          key={index}
-                          ref={(element) => { recoveryCodeRefs.current[index] = element; }}
-                          value={recoveryCode[index] || ''}
-                          onChange={(event) => handleRecoveryCodeChange(index, event.target.value)}
-                          onKeyDown={(event) => handleRecoveryCodeKeyDown(index, event)}
-                          onPaste={handleRecoveryCodePaste}
-                          inputMode="numeric"
-                          autoComplete={index === 0 ? 'one-time-code' : 'off'}
-                          maxLength={1}
-                          aria-label={`Dígito ${index + 1}`}
-                          className="h-12 w-10 rounded-xl border border-[#D4AF37]/35 bg-black text-center text-xl font-black text-white outline-none focus:border-[#F0C83E]"
-                        />
-                      ))}
+                    <div className="flex justify-center overflow-x-auto px-1 py-2" aria-label="Código de 6 dígitos">
+                      <CodeSlots
+                        length={6}
+                        value={recoveryCode}
+                        status={recoveryError ? 'error' : 'idle'}
+                        onChange={(code) => {
+                          setRecoveryCode(code);
+                          if (recoveryError) setRecoveryError('');
+                        }}
+                        onComplete={() => setRecoveryMessage('Código preenchido. Clique em Validar código.')}
+                        autoFocus
+                        accentColor="#F0C83E"
+                        inkColor="#F0C83E"
+                        slotColor="#090909"
+                        digitColor="#111111"
+                        dangerColor="#ef4444"
+                        slotSize={44}
+                        gap={7}
+                        radius={12}
+                        ariaLabel="Código de recuperação de seis dígitos"
+                      />
                     </div>
                   )}
                   {recoveryStep === 'password' && <input type="password" value={recoveryPassword} onChange={(e) => setRecoveryPassword(e.target.value)} placeholder="Nova senha" className="h-12 w-full rounded-xl border border-[#D4AF37]/35 bg-black px-4 text-white outline-none" />}
