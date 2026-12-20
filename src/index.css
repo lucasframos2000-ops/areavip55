@@ -76,4 +76,4 @@
 }
 
 /* Logo: recorte circular dourado, sem franja vermelha da imagem */
-img[src*="logo"] { border-radius: 50% !important; clip-path: circle(48.5% at 50% 50%); }
+img[src*="logo"] { border-radius: 50% !important; clip-path: circle(47% at 50% 50%); transform: scale(1.14); }
